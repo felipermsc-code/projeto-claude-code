@@ -176,12 +176,48 @@ describe('casos especiais', () => {
       trechos: [tr('T1', '1', '2'), tr('T2', '2', '3'), tr('T3', '3', '1')],
     }
     expect(dimensionar(ciclo, p, MATERIAIS_PADRAO).status).toBe('erro')
+  })
 
-    const deriv: Rede = {
-      nos: [no('1', 0, 0, 100), no('2', 50, 0, 99), no('3', 0, 50, 98)],
-      trechos: [tr('T1', '1', '2'), tr('T2', '1', '3')],
+  it('derivação: divide a vazão igualmente ou pelas frações informadas', () => {
+    const base = (f2?: number): Rede => ({
+      nos: [no('0', -80, 0, 101, { vazaoPontualInicio: 10, vazaoPontualFim: 20 }), no('1', 0, 0, 100), no('2', 80, 0, 99), no('3', 0, 80, 99)],
+      trechos: [tr('T0', '0', '1'), tr('T1', '1', '2'), tr('T2', '1', '3', { fracaoDerivacao: f2 ?? null })],
+    })
+    const igual = dimensionar(base(), p, MATERIAIS_PADRAO)
+    const r = (res: typeof igual, id: string) => res.trechos.find((t) => t.trechoId === id)!
+    const chegaFim = r(igual, 'T0').vazaoJusanteFim
+    expect(r(igual, 'T1').vazaoMontanteFim).toBeCloseTo(chegaFim / 2, 9)
+    expect(r(igual, 'T2').vazaoMontanteFim).toBeCloseTo(chegaFim / 2, 9)
+    const setenta = dimensionar(base(0.7), p, MATERIAIS_PADRAO)
+    expect(r(setenta, 'T2').vazaoMontanteFim).toBeCloseTo(chegaFim * 0.7, 9)
+    expect(r(setenta, 'T1').vazaoMontanteFim).toBeCloseTo(chegaFim * 0.3, 9)
+    expect(setenta.observacoes.filter((o) => o.nivel === 'erro')).toEqual([])
+  })
+
+  it('cota de fundo fixa do nó: saída nessa cota e chegada no exutório', () => {
+    const rede: Rede = {
+      nos: [no('1', 0, 0, 100), no('2', 80, 0, 99.5, { cotaFundoFixa: 97.9 }), no('3', 160, 0, 99, { cotaFundoFixa: 97.2 })],
+      trechos: [tr('T1', '1', '2'), tr('T2', '2', '3')],
     }
-    expect(dimensionar(deriv, p, MATERIAIS_PADRAO).observacoes[0].mensagem).toContain('mais de um trecho de saída')
+    const res = dimensionar(rede, p, MATERIAIS_PADRAO)
+    const t1 = res.trechos.find((t) => t.trechoId === 'T1')!
+    const t2 = res.trechos.find((t) => t.trechoId === 'T2')!
+    expect(t2.cotaColetorMontante).toBeCloseTo(97.9, 9)
+    expect(t1.cotaColetorJusante).toBeGreaterThanOrEqual(97.9 - 1e-9)
+    expect(t2.cotaColetorJusante).toBeCloseTo(97.2, 9)
+    expect(res.nos.find((n) => n.noId === '2')!.cotaFundo).toBeCloseTo(97.9, 9)
+  })
+
+  it('trecho existente é marcado e avisa quando falta o diâmetro', () => {
+    const rede: Rede = {
+      nos: [no('1', 0, 0, 100), no('2', 60, 0, 99.4), no('3', 120, 0, 99)],
+      trechos: [tr('T1', '1', '2'), tr('T2', '2', '3', { existente: true })],
+    }
+    const res = dimensionar(rede, p, MATERIAIS_PADRAO)
+    expect(res.trechos.find((t) => t.trechoId === 'T2')!.existente).toBe(true)
+    expect(res.nos.find((n) => n.noId === '3')!.existente).toBe(true)
+    expect(res.nos.find((n) => n.noId === '2')!.existente).toBe(false)
+    expect(res.observacoes.some((o) => o.mensagem.includes('existente sem diâmetro'))).toBe(true)
   })
 
   it('erro quando falta cota do terreno', () => {

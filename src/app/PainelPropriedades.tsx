@@ -111,6 +111,15 @@ export default function PainelPropriedades() {
             )}
           </p>
         )}
+        <Linha rotulo="Cota de fundo fixa (m)">
+          <CampoNumero
+            valor={no.cotaFundoFixa}
+            anulavel
+            casas={3}
+            placeholder="calcular"
+            aoMudar={(v) => atualizarNo(no.id, { cotaFundoFixa: v })}
+          />
+        </Linha>
         <Linha rotulo="Vazão pontual início (l/s)">
           <CampoNumero valor={no.vazaoPontualInicio} aoMudar={(v) => atualizarNo(no.id, { vazaoPontualInicio: v ?? 0 })} />
         </Linha>
@@ -187,6 +196,21 @@ export default function PainelPropriedades() {
           aoMudar={(v) => atualizarTrecho(t.id, { extensao: v })}
         />
       </Linha>
+
+      <label className="radio">
+        <input type="checkbox" checked={!!t.existente} onChange={(e) => atualizarTrecho(t.id, { existente: e.target.checked })} /> Rede existente
+        (só verificada, fora do orçamento)
+      </label>
+      {projeto.rede.trechos.filter((x) => x.noMontante === t.noMontante).length > 1 && (
+        <Linha rotulo="Fração da vazão na derivação (%)">
+          <CampoNumero
+            valor={t.fracaoDerivacao != null ? t.fracaoDerivacao * 100 : null}
+            anulavel
+            placeholder={r ? `${fmt(r.fracaoDerivacao * 100, 1)} (automática)` : 'dividir igualmente'}
+            aoMudar={(v) => atualizarTrecho(t.id, { fracaoDerivacao: v == null ? null : Math.max(0, Math.min(100, v)) / 100 })}
+          />
+        </Linha>
+      )}
 
       <h3>Verificação (opcional)</h3>
       <Linha rotulo="Diâmetro fixo (mm)">

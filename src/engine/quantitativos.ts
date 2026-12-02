@@ -228,7 +228,7 @@ export function orcar(
   const qt: QuantTrecho[] = []
   for (const r of res.trechos) {
     const t = trechos.get(r.trechoId)
-    if (!t) continue
+    if (!t || r.existente) continue // rede existente não entra no orçamento
     const L = r.extensao
     const h0 = r.profundidadeValaMontante
     const h1 = r.profundidadeValaJusante
@@ -300,6 +300,7 @@ export function orcar(
 
   const pvs = new Map<string, { n: number; prof: number }>()
   for (const n of res.nos) {
+    if (n.existente) continue
     const x = pvs.get(n.tipoSugerido) ?? { n: 0, prof: 0 }
     x.n++
     x.prof += n.profundidade

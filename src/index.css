@@ -735,3 +735,10 @@ legend {
 .tabela.camadas {
   width: 100%;
 }
+
+.tabela td.centro {
+  text-align: center;
+}
+.pad-cel {
+  padding: 0 8px;
+}

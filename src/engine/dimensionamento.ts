@@ -97,8 +97,10 @@ export function dimensionar(
     const esp: EspecRugosidade = { metodo: p.metodo, ajuste: p.ajusteRugosidade, n: mat.n, k: mat.kMm / 1000 }
 
     // ---------------- vazões (l/s) ----------------
-    const qMontIni = chegadas.reduce((s, c) => s + c.vazaoJusanteInicio, 0) + nm.vazaoPontualInicio
-    const qMontFim = chegadas.reduce((s, c) => s + c.vazaoJusanteFim, 0) + nm.vazaoPontualFim
+    // numa derivação, cada trecho de saída leva sua fração da vazão do nó
+    const fr = topo.fracao.get(t.id) ?? 1
+    const qMontIni = (chegadas.reduce((s, c) => s + c.vazaoJusanteInicio, 0) + nm.vazaoPontualInicio) * fr
+    const qMontFim = (chegadas.reduce((s, c) => s + c.vazaoJusanteFim, 0) + nm.vazaoPontualFim) * fr
     const qTrIni = (tx.inicio * L) / 1000
     const qTrFim = (tx.fim * L) / 1000
     const qJusIni = qMontIni + qTrIni
@@ -121,13 +123,15 @@ export function dimensionar(
       continue
     }
 
+    const temSaidaJusante = (topo.saida.get(t.noJusante) ?? []).length > 0
     const tentar = (Dmm: number): Tentativa => {
       const D = Dmm / 1000
       // Montante: recobrimento mínimo e concordância pela geratriz superior
       // com os tubos que chegam (o tubo de saída nunca acima deles).
       let cm = gm - rec - D
       for (const c of chegadas) cm = Math.min(cm, c.cotaColetorJusante + c.diametro / 1000 - D)
-      if (t.cotaMontanteFixa != null) cm = t.cotaMontanteFixa
+      const montanteFixa = t.cotaMontanteFixa ?? nm.cotaFundoFixa ?? null
+      if (montanteFixa != null) cm = montanteFixa
 
       const iMin = Math.max(p.declividadeMinimaConstrutiva, declividadeMinimaTrativa(D, qProjIni / 1000, p.tensaoTrativaMinima, esp))
       const iMax = declividadeMaximaVelocidade(D, qProjFim / 1000, p.velocidadeMaxima, esp)
@@ -146,7 +150,7 @@ export function dimensionar(
           cj = cjCobertura
           // Terreno íngreme: limita a declividade pela velocidade máxima
           // e absorve o desnível com degrau no PV de montante.
-          if (I > iMax && iMax >= iMin && t.cotaMontanteFixa == null) {
+          if (I > iMax && iMax >= iMin && montanteFixa == null) {
             const cmNovo = cjCobertura + iMax * L
             const d = cm - cmNovo
             if (d >= p.degrauMinimo) {
@@ -157,6 +161,12 @@ export function dimensionar(
         } else {
           I = iMin
           cj = cm - I * L
+        }
+        // fundo do PV de jusante imposto: a chegada não fica abaixo dele; no
+        // exutório (sem saída) a chegada vai exatamente ao fundo informado
+        if (nj.cotaFundoFixa != null) {
+          cj = temSaidaJusante ? Math.max(cj, nj.cotaFundoFixa) : nj.cotaFundoFixa
+          I = (cm - cj) / L
         }
       }
       for (const c of chegadas) degrau = Math.max(degrau, c.cotaColetorJusante - cm)
@@ -177,6 +187,8 @@ export function dimensionar(
     const D = sol.D / 1000
     const r: ResultadoTrecho = {
       trechoId: t.id,
+      existente: !!t.existente,
+      fracaoDerivacao: fr,
       coletor: topo.coletor.get(t.id) ?? 0,
       extensao: L,
       materialId: mat.id,
@@ -219,6 +231,10 @@ export function dimensionar(
     res.set(t.id, r)
     resultados.push(r)
     verificar(t, r, sol, p, rec, profMax, obs)
+    if (t.existente && !t.diametroFixo)
+      obs.push({ nivel: 'aviso', trechoId: t.id, mensagem: `${nomeT(t)}: trecho existente sem diâmetro informado (foi dimensionado)` })
+    if (montanteFixaUsada(t, nm) && chegadas.some((c) => c.cotaColetorJusante < sol.cm - EPS))
+      obs.push({ nivel: 'erro', trechoId: t.id, mensagem: `${nomeT(t)}: a saída do PV ${nm.nome} ficou acima de um tubo que chega (verifique a cota de fundo)` })
   }
 
   const resNos = resultadosNos(rede, topo.saida, topo.chegadas, res, p, obs)
@@ -230,6 +246,10 @@ export function dimensionar(
     observacoes: obs,
     extensaoTotal,
   }
+}
+
+function montanteFixaUsada(t: Trecho, nm: { cotaFundoFixa?: number | null }) {
+  return t.cotaMontanteFixa != null || nm.cotaFundoFixa != null
 }
 
 function verificar(
@@ -271,7 +291,7 @@ function verificar(
 
 function resultadosNos(
   rede: Rede,
-  saida: Map<string, Trecho>,
+  saida: Map<string, Trecho[]>,
   chegadas: Map<string, Trecho[]>,
   res: Map<string, ResultadoTrecho>,
   p: ParametrosCalculo,
@@ -280,13 +300,13 @@ function resultadosNos(
   const out: ResultadoNo[] = []
   for (const n of rede.nos) {
     if (n.cotaTerreno == null) continue
-    const s = saida.get(n.id)
-    const rs = s ? res.get(s.id) : undefined
+    const rs = (saida.get(n.id) ?? []).map((t) => res.get(t.id)).filter(Boolean) as ResultadoTrecho[]
     const rc = (chegadas.get(n.id) ?? []).map((c) => res.get(c.id)).filter(Boolean) as ResultadoTrecho[]
-    const cotas = [...(rs ? [rs.cotaColetorMontante] : []), ...rc.map((c) => c.cotaColetorJusante)]
+    const cotas = [...rs.map((r) => r.cotaColetorMontante), ...rc.map((c) => c.cotaColetorJusante)]
     if (!cotas.length) continue
     const fundo = Math.min(...cotas)
-    const queda = rs ? Math.max(0, ...rc.map((c) => c.cotaColetorJusante - rs.cotaColetorMontante)) : 0
+    const saidaMaisBaixa = rs.length ? Math.min(...rs.map((r) => r.cotaColetorMontante)) : null
+    const queda = saidaMaisBaixa != null ? Math.max(0, ...rc.map((c) => c.cotaColetorJusante - saidaMaisBaixa)) : 0
     let tipo = n.tipo || 'PV'
     if (queda > p.degrauMaximo + EPS) {
       tipo = 'TQ'
@@ -298,6 +318,7 @@ function resultadosNos(
     } else if (!rc.length && tipo === 'PV') {
       tipo = 'TL' // ponta seca: terminal de limpeza
     }
+    const todos = [...rs, ...rc]
     out.push({
       noId: n.id,
       cotaTerreno: n.cotaTerreno,
@@ -305,6 +326,7 @@ function resultadosNos(
       profundidade: n.cotaTerreno - fundo,
       quedaMaxima: queda,
       tipoSugerido: tipo,
+      existente: todos.length > 0 && todos.every((r) => r.existente),
     })
   }
   return out

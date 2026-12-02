@@ -21,6 +21,8 @@ export interface No {
   vazaoPontualFim: number
   /** sigla do tipo de nó (PV, PI, TL, CP, TQ, TIL...) */
   tipo: string
+  /** cota de fundo imposta (m): saída do PV nessa cota; chegadas não abaixo dela */
+  cotaFundoFixa?: number | null
 }
 
 /** Trecho de coletor, sempre orientado de montante para jusante. */
@@ -37,6 +39,10 @@ export interface Trecho {
   /** verificação: cotas de geratriz inferior impostas (m) */
   cotaMontanteFixa?: number | null
   cotaJusanteFixa?: number | null
+  /** trecho de rede existente: só verificado, fora do orçamento */
+  existente?: boolean
+  /** fração (0–1) da vazão do nó de montante que segue por este trecho numa derivação */
+  fracaoDerivacao?: number | null
   /** sobrescreve o recobrimento mínimo global (m) */
   recobrimentoMinimo?: number | null
   /** sobrescreve a profundidade máxima global (m) */
@@ -123,6 +129,9 @@ export interface Observacao {
 
 export interface ResultadoTrecho {
   trechoId: string
+  existente: boolean
+  /** fração da vazão do nó de montante (1 sem derivação) */
+  fracaoDerivacao: number
   /** número do coletor ao qual o trecho pertence (1 = principal) */
   coletor: number
   extensao: number
@@ -178,6 +187,8 @@ export interface ResultadoNo {
   quedaMaxima: number
   /** tipo sugerido pelo cálculo (ex.: TQ quando a queda exige tubo de queda) */
   tipoSugerido: string
+  /** todos os trechos ligados ao nó são de rede existente */
+  existente: boolean
 }
 
 export interface ResultadoCalculo {

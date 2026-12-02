@@ -49,7 +49,13 @@ export function montarPerfil(
   const resN = new Map(res.nos.map((n) => [n.noId, n]))
   const nos = new Map(rede.nos.map((n) => [n.id, n]))
   const trechos = rede.trechos.filter((t) => resT.has(t.id))
-  const saida = new Map(trechos.map((t) => [t.noMontante, t]))
+  const saidas = new Map<string, typeof trechos>()
+  for (const t of trechos) saidas.set(t.noMontante, [...(saidas.get(t.noMontante) ?? []), t])
+  // numa derivação, segue o trecho do mesmo coletor; senão, o de maior vazão
+  const proximo = (no: string, col: number) => {
+    const ts = saidas.get(no) ?? []
+    return ts.find((t) => resT.get(t.id)!.coletor === col) ?? [...ts].sort((a, b) => resT.get(b.id)!.vazaoJusanteFim - resT.get(a.id)!.vazaoJusanteFim)[0]
+  }
 
   const doColetor = trechos.filter((t) => resT.get(t.id)!.coletor === coletor)
   if (!doColetor.length) return null
@@ -65,7 +71,7 @@ export function montarPerfil(
     if (!ateExutorio && r.coletor !== coletor) break
     segmentos.push({ trechoId: atual.id, nome: atual.nome, material: nomeMaterial(r.materialId), x0: x, x1: x + r.extensao, r })
     x += r.extensao
-    atual = saida.get(atual.noJusante)!
+    atual = proximo(atual.noJusante, r.coletor)
   }
 
   const pontos: PontoPerfil[] = []

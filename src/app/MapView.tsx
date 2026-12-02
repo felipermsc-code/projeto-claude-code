@@ -155,8 +155,16 @@ export default function MapView() {
         id: 'trechos-linha',
         type: 'line',
         source: 'trechos',
+        filter: ['!=', ['get', 'existente'], true],
         paint: { 'line-color': ['get', 'cor'], 'line-width': 4 },
         layout: { 'line-cap': 'round' },
+      })
+      m.addLayer({
+        id: 'trechos-existentes',
+        type: 'line',
+        source: 'trechos',
+        filter: ['==', ['get', 'existente'], true],
+        paint: { 'line-color': ['get', 'cor'], 'line-width': 3, 'line-dasharray': [2, 1.5] },
       })
       m.addLayer({
         id: 'trechos-toque',
@@ -330,6 +338,7 @@ export default function MapView() {
         properties: {
           id: t.id,
           cor: COR_STATUS[st],
+          existente: !!t.existente,
           selecionado: selecao?.tipo === 'trecho' && selecao.id === t.id,
           rotulo: r
             ? `${t.nome}  DN${r.diametro}  ${fmt(r.extensao, 1)} m  ${fmt(r.declividade, 4)}`

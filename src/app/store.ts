@@ -186,11 +186,13 @@ export const useProjeto = create<Estado>((set, get) => ({
 
     if (noExistente) {
       if (!tracandoDe) {
-        if (temSaida(noExistente)) {
-          set({ mensagem: 'Este nó já tem um trecho de saída. Continue o traçado a partir do último nó de um coletor.' })
-          return
-        }
-        set({ tracandoDe: noExistente, selecao: { tipo: 'no', id: noExistente } })
+        set({
+          tracandoDe: noExistente,
+          selecao: { tipo: 'no', id: noExistente },
+          mensagem: temSaida(noExistente)
+            ? 'Derivação: este PV já tem saída. A vazão será dividida entre as saídas (ajuste as frações no painel do trecho).'
+            : null,
+        })
         return
       }
       if (noExistente === tracandoDe) {

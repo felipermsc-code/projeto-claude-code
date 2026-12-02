@@ -101,6 +101,15 @@ describe('orçamento', () => {
     expect(o2.trechos[0].reaterro).toBeCloseTo(o.trechos[0].reaterro * EMPOLAMENTO_COMPACTADO, 6)
   })
 
+  it('rede existente fica fora do orçamento', () => {
+    const r2: Rede = { ...rede, trechos: rede.trechos.map((t) => (t.id === '2' ? { ...t, existente: true, diametroFixo: 150 } : t)) }
+    const res2 = dimensionar(r2, PARAMETROS_PADRAO, MATERIAIS_PADRAO)
+    const o2 = orcar(r2, res2, MATERIAIS_PADRAO, BANCO_PADRAO)
+    expect(o2.trechos.map((q) => q.trechoId)).toEqual(['1'])
+    const forn = o2.itens.filter((i) => i.descricao.startsWith('Fornecimento'))
+    expect(forn.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(80, 6)
+  })
+
   it('avisa tubo sem preço no banco', () => {
     const o3 = orcar(rede, res, MATERIAIS_PADRAO, { ...BANCO_PADRAO, tubos: [] })
     expect(o3.avisos[0]).toContain('Sem preço')

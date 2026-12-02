@@ -17,7 +17,7 @@ function linhasColadas(e: React.ClipboardEvent): string[] | null {
   return linhas.map((l) => l.split('\t')[0])
 }
 
-type CampoNoNum = 'cotaTerreno' | 'vazaoPontualInicio' | 'vazaoPontualFim'
+type CampoNoNum = 'cotaTerreno' | 'vazaoPontualInicio' | 'vazaoPontualFim' | 'cotaFundoFixa'
 
 export function PlanilhaNos() {
   const nos = [...useProjeto((s) => s.projeto.rede.nos)].sort(porId)
@@ -33,7 +33,7 @@ export function PlanilhaNos() {
       const no = nos[inicio + i]
       const v = lerNumero(l)
       if (!no || Number.isNaN(v)) return
-      patches.push({ id: no.id, patch: { [campo]: campo === 'cotaTerreno' ? v : (v ?? 0) } })
+      patches.push({ id: no.id, patch: { [campo]: campo === 'cotaTerreno' || campo === 'cotaFundoFixa' ? v : (v ?? 0) } })
     })
     atualizarEmLote(patches, [])
   }
@@ -51,6 +51,7 @@ export function PlanilhaNos() {
             <th>Cota terreno (m)</th>
             <th>Q pontual início (l/s)</th>
             <th>Q pontual fim (l/s)</th>
+            <th>Cota fundo fixa (m)</th>
             <th className="calc">E – UTM</th>
             <th className="calc">N – UTM</th>
             <th className="calc">Cota fundo (m)</th>
@@ -93,6 +94,9 @@ export function PlanilhaNos() {
                 </td>
                 <td onPaste={(e) => colar(e, i, 'vazaoPontualFim')}>
                   <CampoNumero valor={n.vazaoPontualFim} aoMudar={(v) => atualizarNo(n.id, { vazaoPontualFim: v ?? 0 })} rotulo="Vazão pontual fim" />
+                </td>
+                <td onPaste={(e) => colar(e, i, 'cotaFundoFixa')}>
+                  <CampoNumero valor={n.cotaFundoFixa} anulavel casas={3} aoMudar={(v) => atualizarNo(n.id, { cotaFundoFixa: v })} rotulo="Cota de fundo fixa" />
                 </td>
                 <td className="calc">{fmt(n.x, 2)}</td>
                 <td className="calc">{fmt(n.y, 2)}</td>
@@ -138,6 +142,8 @@ export function PlanilhaTrechos() {
             <th>Nome</th>
             <th className="calc">PV mont.</th>
             <th className="calc">PV jus.</th>
+            <th>Existente</th>
+            <th>Fração deriv. (%)</th>
             <th>Material</th>
             <th>Extensão (m)</th>
             <th>DN fixo</th>
@@ -161,6 +167,22 @@ export function PlanilhaTrechos() {
                 </td>
                 <td className="calc">{nome(t.noMontante)}</td>
                 <td className="calc">{nome(t.noJusante)}</td>
+                <td className="centro">
+                  <input type="checkbox" checked={!!t.existente} onChange={(e) => atualizarTrecho(t.id, { existente: e.target.checked })} aria-label="Rede existente" />
+                </td>
+                <td>
+                  {trechos.filter((x) => x.noMontante === t.noMontante).length > 1 ? (
+                    <CampoNumero
+                      valor={t.fracaoDerivacao != null ? t.fracaoDerivacao * 100 : null}
+                      anulavel
+                      placeholder={r ? fmt(r.fracaoDerivacao * 100, 1) : ''}
+                      aoMudar={(v) => atualizarTrecho(t.id, { fracaoDerivacao: v == null ? null : Math.max(0, Math.min(100, v)) / 100 })}
+                      rotulo="Fração da derivação"
+                    />
+                  ) : (
+                    <span className="nota pad-cel">–</span>
+                  )}
+                </td>
                 <td>
                   <select
                     value={t.materialId ?? ''}
