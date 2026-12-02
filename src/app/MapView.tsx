@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BaseTopografica } from '../engine'
 import { deUTM, type FusoUTM } from './geo'
 import PainelBase from './PainelBase'
+import { desenharRotulo, idRotulo, PREFIXO_ROTULO } from './rotuloPV'
 import { cotasPorRelevo } from './relevo'
 import { fmt, statusPorTrecho, useResultado } from './resultado'
 import { useProjeto } from './store'
@@ -76,6 +77,7 @@ export default function MapView() {
   const ferramenta = useProjeto((s) => s.ferramenta)
   const tracandoDe = useProjeto((s) => s.tracandoDe)
   const resultado = useResultado()
+  const berco = useProjeto((s) => s.projeto.parametros.alturaBerco)
   const carga = useProjeto((s) => s.carga)
   const base = useProjeto((s) => s.projeto.base)
   const fuso = useProjeto((s) => s.projeto.fuso)
@@ -100,6 +102,13 @@ export default function MapView() {
       nos.forEach((n) => b.extend([n.lon!, n.lat!]))
       m.fitBounds(b, { padding: 80, maxZoom: 18, duration: 0 })
     }
+
+    // rótulos gráficos dos PVs, desenhados sob demanda
+    m.on('styleimagemissing', (e) => {
+      if (!e.id.startsWith(PREFIXO_ROTULO) || m.hasImage(e.id)) return
+      const img = desenharRotulo(e.id)
+      if (img) m.addImage(e.id, img, { pixelRatio: 2 })
+    })
 
     m.on('load', () => {
       m.addImage('seta', imagemSeta(), { pixelRatio: 2 })
@@ -222,14 +231,10 @@ export default function MapView() {
         source: 'nos',
         minzoom: 15,
         layout: {
-          'text-field': ['get', 'rotulo'],
-          'text-font': ['Open Sans Semibold'],
-          'text-size': 11,
-          'text-anchor': 'left',
-          'text-offset': [0.9, 0],
-          'text-justify': 'left',
+          'icon-image': ['get', 'rotulo'],
+          'icon-anchor': 'left',
+          'icon-offset': [10, 0],
         },
-        paint: { 'text-color': '#7a1d6f', 'text-halo-color': '#fff', 'text-halo-width': 1.6 },
       })
       setPronto(true)
     })
@@ -358,12 +363,12 @@ export default function MapView() {
             selecionado: selecao?.tipo === 'no' && selecao.id === n.id,
             tracando: tracandoDe === n.id,
             semCota: n.cotaTerreno == null,
-            rotulo:
-              n.cotaTerreno == null
-                ? `${n.nome}\nsem cota`
-                : r
-                  ? `${n.nome} ${r.tipoSugerido}\nCT ${fmt(n.cotaTerreno, 3)}\nCF ${fmt(r.cotaFundo, 3)}`
-                  : `${n.nome}\nCT ${fmt(n.cotaTerreno, 3)}`,
+            rotulo: idRotulo({
+              nome: `${r?.tipoSugerido ?? n.tipo} ${n.nome}`,
+              ct: n.cotaTerreno == null ? null : fmt(n.cotaTerreno, 3),
+              cf: r ? fmt(r.cotaFundo, 3) : null,
+              h: r ? fmt(r.profundidade + berco, 2) : null,
+            }),
           },
           geometry: { type: 'Point', coordinates: [n.lon!, n.lat!] },
         }
@@ -371,7 +376,7 @@ export default function MapView() {
     ;(m.getSource('trechos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: trechos })
     ;(m.getSource('nos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: pontos })
     if (!tracandoDe) (m.getSource('guia') as GeoJSONSource).setData(VAZIO)
-  }, [pronto, rede, resultado, selecao, tracandoDe])
+  }, [pronto, rede, resultado, selecao, tracandoDe, berco])
 
   // base topográfica → mapa (convertida de UTM para graus uma vez por base)
   const baseGeo = useMemo(() => (base && fuso ? baseParaGeoJSON(base, fuso) : null), [base, fuso])

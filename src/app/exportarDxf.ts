@@ -19,7 +19,9 @@ export function dxfPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlanta): 
   const w = new EscritorDxf()
   const h = 0.002 * op.escala // altura de texto: 2 mm no papel
   const rPV = 0.0012 * op.escala
-  w.camada('ESG-REDE', 5).camada('ESG-PV', 7).camada('ESG-SETA', 1).camada('ESG-TXT-TRECHO', 3).camada('ESG-TXT-PV', 6)
+  w.camada('ESG-REDE', 5).camada('ESG-REDE-EXISTENTE', 8).camada('ESG-PV', 7).camada('ESG-SETA', 1)
+  w.camada('ESG-TXT-TRECHO', 3).camada('ESG-TXT-PV', 6).camada('ESG-TXT-PROF', 2)
+  const mat = (id: string) => p.materiais.find((m) => m.id === id)?.nome.replace(/\s*\(.*\)\s*/, '') ?? id
 
   const base = p.base
   if (base && op.curvas && base.curvas.length) {
@@ -51,7 +53,7 @@ export function dxfPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlanta): 
     const ux = (b.x - a.x) / L
     const uy = (b.y - a.y) / L
     // linha do coletor entre as bordas dos PVs
-    w.linha('ESG-REDE', a.x + ux * rPV, a.y + uy * rPV, b.x - ux * rPV, b.y - uy * rPV)
+    w.linha(t.existente ? 'ESG-REDE-EXISTENTE' : 'ESG-REDE', a.x + ux * rPV, a.y + uy * rPV, b.x - ux * rPV, b.y - uy * rPV)
     // seta de sentido do escoamento
     const mx = a.x + (b.x - a.x) * 0.5
     const my = a.y + (b.y - a.y) * 0.5
@@ -67,17 +69,39 @@ export function dxfPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlanta): 
       ny = -ux
     }
     const r = resT.get(t.id)
-    const txt = r ? `${t.nome}  DN${r.diametro}  L=${br(r.extensao)}  i=${br(r.declividade, 4)}` : t.nome
-    w.texto('ESG-TXT-TRECHO', mx + nx * h * 0.9, my + ny * h * 0.9, h, txt, ang, 1, 0)
+    // acima do trecho: identificação e tubo; abaixo: extensão, declividade e vazão
+    const l1 = r ? `${t.nome} - ${mat(r.materialId)} DN${r.diametro}${t.existente ? ' (existente)' : ''}` : t.nome
+    w.texto('ESG-TXT-TRECHO', mx + nx * h * 0.9, my + ny * h * 0.9, h, l1, ang, 1, 0)
+    if (r)
+      w.texto(
+        'ESG-TXT-TRECHO',
+        mx - nx * h * 1.9,
+        my - ny * h * 1.9,
+        h * 0.85,
+        `L=${br(r.extensao)}m  i=${br(r.declividade, 4)}m/m  Qf=${br(r.vazaoProjetoFim, 2)}l/s`,
+        ang,
+        1,
+        0,
+      )
   }
 
+  // PV: nome; cota do terreno sobre o traço, cota de fundo embaixo e,
+  // ao lado, a altura de escavação (profundidade + berço)
   for (const n of p.rede.nos) {
     w.circulo('ESG-PV', n.x, n.y, rPV)
     const r = resN.get(n.id)
-    const linhas = [`${r?.tipoSugerido ?? n.tipo} ${n.nome}`]
-    if (n.cotaTerreno != null) linhas.push(`CT ${br(n.cotaTerreno, 3)}`)
-    if (r) linhas.push(`CF ${br(r.cotaFundo, 3)}`, `h=${br(r.profundidade)}`)
-    linhas.forEach((l, i) => w.texto('ESG-TXT-PV', n.x + rPV * 1.6, n.y + rPV - i * h * 1.4, h * (i ? 0.85 : 1), l))
+    const x0 = n.x + rPV * 1.6
+    const yc = n.y + rPV + h * 1.8 // centro do bloco, acima do PV
+    w.texto('ESG-TXT-PV', x0, yc + h * 1.6, h, `${r?.tipoSugerido ?? n.tipo} ${n.nome}`)
+    if (n.cotaTerreno == null) continue
+    const ct = br(n.cotaTerreno, 3)
+    const larg = h * 0.85 * 0.75 * Math.max(ct.length, r ? br(r.cotaFundo, 3).length : 0)
+    w.texto('ESG-TXT-PV', x0, yc + h * 0.25, h * 0.85, ct)
+    if (r) {
+      w.linha('ESG-TXT-PV', x0, yc, x0 + larg, yc)
+      w.texto('ESG-TXT-PV', x0, yc - h * 1.1, h * 0.85, br(r.cotaFundo, 3))
+      w.texto('ESG-TXT-PROF', x0 + larg + h * 0.6, yc, h * 1.2, br(r.profundidade + p.parametros.alturaBerco, 2), 0, 0, 2)
+    }
   }
   return w.gerar()
 }
