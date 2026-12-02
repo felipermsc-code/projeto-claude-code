@@ -1,5 +1,5 @@
-import type { ResultadoCalculo, ValaTrecho } from '../engine'
-import { EscritorDxf } from './dxfEscrita'
+import { NOMES_ESCORAMENTO, type ResultadoCalculo, type ValaTrecho } from '../engine'
+import { Desenho } from './desenho'
 import type { Perfil } from './perfil'
 import { passoEscala } from './perfil'
 import type { Projeto } from './store'
@@ -15,8 +15,8 @@ export interface OpcoesPlanta {
 }
 
 /** Planta da rede em coordenadas UTM, com textos dimensionados para a escala. */
-export function dxfPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlanta): Blob {
-  const w = new EscritorDxf()
+export function desenharPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlanta): Desenho {
+  const w = new Desenho()
   const h = 0.002 * op.escala // altura de texto: 2 mm no papel
   const rPV = 0.0012 * op.escala
   w.camada('ESG-REDE', 5).camada('ESG-REDE-EXISTENTE', 8).camada('ESG-PV', 7).camada('ESG-SETA', 1)
@@ -103,7 +103,7 @@ export function dxfPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlanta): 
       w.texto('ESG-TXT-PROF', x0 + larg + h * 0.6, yc, h * 1.2, br(r.profundidade + p.parametros.alturaBerco, 2), 0, 0, 2)
     }
   }
-  return w.gerar()
+  return w
 }
 
 export interface OpcoesPerfil {
@@ -116,8 +116,8 @@ export interface OpcoesPerfil {
  * Perfil longitudinal: X em metros reais (escala horizontal), Y exagerado
  * pela razão escalaH/escalaV, com a tabela de dados (guitarra) embaixo.
  */
-export function dxfPerfil(perf: Perfil, op: OpcoesPerfil): Blob {
-  const w = new EscritorDxf()
+export function desenharPerfil(perf: Perfil, op: OpcoesPerfil): Desenho {
+  const w = new Desenho()
   w.camada('PERFIL-GRADE', 8).camada('PERFIL-TERRENO', 32).camada('PERFIL-TUBO', 5).camada('PERFIL-LAMINA', 4)
   w.camada('PERFIL-PV', 7).camada('PERFIL-TEXTO', 7).camada('PERFIL-GUITARRA', 8)
   const k = op.escalaH / op.escalaV
@@ -187,11 +187,13 @@ export function dxfPerfil(perf: Perfil, op: OpcoesPerfil): Blob {
       w.texto('PERFIL-TEXTO', cx, topo - (4 + i) * alt - alt / 2, h * 0.85, t, 0, 1, 2),
     )
   }
-  return w.gerar()
+  return w
 }
 
 export interface OpcoesEscavacaoDxf {
   escala: number
+  /** texto do critério de largura de vala adotado */
+  criterioVala: string
   titulo: string
   criterioTexto: string
   ruas: boolean
@@ -201,8 +203,8 @@ export interface OpcoesEscavacaoDxf {
  * Planta de escavação: eixo, contorno da vala, limites para depósito do
  * material escavado (tracejados), textos por trecho e quadro-resumo.
  */
-export function dxfEscavacao(p: Projeto, plano: ValaTrecho[], op: OpcoesEscavacaoDxf): Blob {
-  const w = new EscritorDxf()
+export function desenharEscavacao(p: Projeto, plano: ValaTrecho[], op: OpcoesEscavacaoDxf): Desenho {
+  const w = new Desenho()
   w.escalaTracejado = op.escala / 500
   const h = 0.002 * op.escala
   w.camada('ESC-EIXO', 5).camada('ESC-VALA', 1).camada('ESC-LIMITE-MATERIAL', 30).camada('ESC-PV', 7).camada('ESC-TEXTO', 7).camada('ESC-QUADRO', 8)
@@ -212,15 +214,7 @@ export function dxfEscavacao(p: Projeto, plano: ValaTrecho[], op: OpcoesEscavaca
   }
   const nos = new Map(p.rede.nos.map((n) => [n.id, n]))
   const trechos = new Map(p.rede.trechos.map((t) => [t.id, t]))
-  const NOMES: Record<string, string> = {
-    sem: 'sem escoramento',
-    'blindagem-leve': 'blindagem leve',
-    pontalete: 'pontaleteamento',
-    descontinuo: 'descontínuo de madeira',
-    continuo: 'contínuo de madeira',
-    'blindagem-pesada': 'blindagem pesada',
-    'estaca-prancha': 'estaca-prancha',
-  }
+  const NOMES = (e: string) => (NOMES_ESCORAMENTO[e as keyof typeof NOMES_ESCORAMENTO] ?? e).toLowerCase()
   for (const v of plano) {
     const t = trechos.get(v.trechoId)!
     const a = nos.get(t.noMontante)!
@@ -241,7 +235,7 @@ export function dxfEscavacao(p: Projeto, plano: ValaTrecho[], op: OpcoesEscavaca
     const mx = (a.x + b.x) / 2
     const my = (a.y + b.y) / 2
     const k = v.larguraVala / 2 + h * 0.5
-    w.texto('ESC-TEXTO', mx + nx * k, my + ny * k, h * 0.9, `${t.nome}: vala ${br(v.larguraVala)} m · prof. ${br(v.profMontante)}–${br(v.profJusante)} m · ${NOMES[v.escoramento]}`, ang, 1, 0)
+    w.texto('ESC-TEXTO', mx + nx * k, my + ny * k, h * 0.9, `${t.nome}: vala ${br(v.larguraVala)} m · prof. ${br(v.profMontante)}–${br(v.profJusante)} m · ${NOMES(v.escoramento)}`, ang, 1, 0)
     const kd = v.larguraVala / 2 + v.distanciaBotaFora + h * 0.4
     w.texto('ESC-TEXTO', mx + nx * kd, my + ny * kd, h * 0.75, `material escavado a mais de ${br(v.distanciaBotaFora)} m da borda`, ang, 1, 0)
   }
@@ -278,15 +272,16 @@ export function dxfEscavacao(p: Projeto, plano: ValaTrecho[], op: OpcoesEscavaca
       v.solo,
       `${br(v.profMontante)}/${br(v.profJusante)}`,
       br(v.larguraVala),
-      NOMES[v.escoramento],
+      NOMES(v.escoramento),
       br(v.distanciaBotaFora),
       br(v.volume),
     ])
   const notas = [
-    'Larguras de vala e escoramento: tabela de solos da CORSAN (Caderno de Encargos, Cap. 04), por DN, profundidade e solo.',
-    'NR-18: escavações com mais de 1,25 m de profundidade devem ter estabilidade garantida (escoramento ou talude).',
+    op.criterioVala,
+    'NR-18 (18.7.2.8) e NBR 17015 (4.2.7): escavações com mais de 1,25 m devem ser escoradas ou ter taludes, com escadas ou rampas de saída.',
+    'NR-18 (18.7.2.7): faixa de no mínimo 1 m livre de cargas nas bordas da escavação.',
     'Linha tracejada: limite mínimo para depósito do material escavado.',
   ]
   notas.forEach((t, i) => w.texto('ESC-QUADRO', x0, y - h * (1.6 + i * 1.3), h * 0.75, t))
-  return w.gerar()
+  return w
 }

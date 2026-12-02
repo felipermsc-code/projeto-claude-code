@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { baixarArquivo } from './app/arquivo'
-import DialogoExportarDxf from './app/DialogoExportarDxf'
 import DialogoImportarDxf from './app/DialogoImportarDxf'
 import DialogoParametros from './app/DialogoParametros'
-import BancoCustosView from './app/BancoCustos'
 import Escavacao from './app/Escavacao'
 import MapView from './app/MapView'
 import Orcamento from './app/Orcamento'
+import PlantaRede from './app/PlantaRede'
 import Perfil from './app/Perfil'
 import PainelPropriedades from './app/PainelPropriedades'
 import { PlanilhaNos, PlanilhaObservacoes, PlanilhaResultados, PlanilhaTrechos } from './app/Planilhas'
@@ -22,9 +21,9 @@ const ABAS: [Aba, string][] = [
   ['trechos', 'Trechos'],
   ['resultados', 'Resultados'],
   ['perfil', 'Perfil'],
-  ['escavacao', 'Escavação'],
+  ['planta', 'Planta da rede'],
+  ['escavacao', 'Planta de escavação'],
   ['orcamento', 'Orçamento'],
-  ['banco', 'Banco de custos'],
   ['observacoes', 'Observações'],
 ]
 
@@ -80,7 +79,6 @@ export default function App() {
   const { setAba, setFerramenta, setMensagem, desfazer, refazer, novo, carregar, alterar, removerSelecao, pararTracado } = useProjeto()
   const [parametros, setParametros] = useState(false)
   const [importarDxf, setImportarDxf] = useState(false)
-  const [exportarDxf, setExportarDxf] = useState(false)
   const arquivo = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -161,9 +159,6 @@ export default function App() {
           <button onClick={() => setImportarDxf(true)} title="Curvas de nível, ruas e pontos cotados">
             Importar DXF
           </button>
-          <button onClick={() => setExportarDxf(true)} disabled={!projeto.rede.nos.length} title="Planta da rede para CAD">
-            Exportar DXF
-          </button>
           <BotaoMemorial />
         </div>
         <div className="grupo">
@@ -210,7 +205,7 @@ export default function App() {
           {aba === 'perfil' && <Perfil />}
           {aba === 'escavacao' && <Escavacao />}
           {aba === 'orcamento' && <Orcamento />}
-          {aba === 'banco' && <BancoCustosView />}
+          {aba === 'planta' && <PlantaRede />}
           {aba === 'observacoes' && <PlanilhaObservacoes />}
         </section>
         {(aba === 'mapa' || selecao) && <PainelPropriedades />}
@@ -223,7 +218,6 @@ export default function App() {
       )}
       {parametros && <DialogoParametros aoFechar={() => setParametros(false)} />}
       {importarDxf && <DialogoImportarDxf aoFechar={() => setImportarDxf(false)} />}
-      {exportarDxf && <DialogoExportarDxf aoFechar={() => setExportarDxf(false)} />}
     </div>
   )
 }

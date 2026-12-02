@@ -111,15 +111,41 @@ export default function PainelPropriedades() {
             )}
           </p>
         )}
-        <Linha rotulo="Cota de fundo fixa (m)">
+        <Linha rotulo="Cota de fundo (m)">
           <CampoNumero
             valor={no.cotaFundoFixa}
             anulavel
             casas={3}
-            placeholder="calcular"
+            placeholder={r ? `${fmt(r.cotaFundo, 3)} calc.` : 'calcular'}
+            className={no.cotaFundoFixa != null ? 'fixado' : ''}
             aoMudar={(v) => atualizarNo(no.id, { cotaFundoFixa: v })}
+            rotulo="Cota de fundo fixa"
           />
         </Linha>
+        <p className="origem-cota">
+          {no.cotaFundoFixa != null ? (
+            <>
+              Cota de fundo <b>fixada</b>: a saída do PV fica nessa cota.{' '}
+              <button className="link-btn" onClick={() => atualizarNo(no.id, { cotaFundoFixa: null })}>
+                Voltar a calcular
+              </button>
+            </>
+          ) : (
+            <>
+              Cota de fundo calculada. Digite um valor para fixá-la
+              {r && (
+                <>
+                  {' '}
+                  ou{' '}
+                  <button className="link-btn" onClick={() => atualizarNo(no.id, { cotaFundoFixa: Math.round(r.cotaFundo * 1000) / 1000 })}>
+                    fixar {fmt(r.cotaFundo, 3)}
+                  </button>
+                </>
+              )}
+              .
+            </>
+          )}
+        </p>
         <Linha rotulo="Vazão pontual início (l/s)">
           <CampoNumero valor={no.vazaoPontualInicio} aoMudar={(v) => atualizarNo(no.id, { vazaoPontualInicio: v ?? 0 })} />
         </Linha>
@@ -137,7 +163,7 @@ export default function PainelPropriedades() {
           <>
             <h3>Resultado</h3>
             <div className="resumo">
-              <Valor rotulo="Cota de fundo" v={fmt(r.cotaFundo, 3)} un="m" />
+              <Valor rotulo={no.cotaFundoFixa != null ? 'Cota de fundo (fixada)' : 'Cota de fundo'} v={fmt(r.cotaFundo, 3)} un="m" />
               <Valor rotulo="Profundidade" v={fmt(r.profundidade, 2)} un="m" />
               <Valor rotulo="Maior queda" v={fmt(r.quedaMaxima, 2)} un="m" />
               <Valor rotulo="Tipo sugerido" v={r.tipoSugerido} />

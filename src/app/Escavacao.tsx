@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { NOMES_ESCORAMENTO, NOMES_SOLO, TEXTO_CRITERIO, type CriterioBotaFora, type TipoSolo } from '../engine'
-import { baixarArquivo } from './arquivo'
-import { dxfEscavacao } from './exportarDxf'
+import { desenharEscavacao } from './plantas'
+import { BotoesExportar, VisualizadorDesenho } from './VisualizadorDesenho'
 import { fmt, usePlanoEscavacao } from './resultado'
 import { useProjeto } from './store'
 
@@ -16,17 +16,20 @@ export default function Escavacao() {
   const nomeT = (id: string) => projeto.rede.trechos.find((t) => t.id === id)?.nome ?? id
   const trecho = (id: string) => projeto.rede.trechos.find((t) => t.id === id)!
 
-  function exportar() {
-    baixarArquivo(
-      `${projeto.nome || 'projeto'} - planta de escavação.dxf`,
-      dxfEscavacao(projeto, plano, {
+  const desenho = useMemo(
+    () =>
+      desenharEscavacao(projeto, plano, {
         escala,
         titulo: `PLANTA DE ESCAVAÇÃO - ${projeto.nome}`,
         criterioTexto: TEXTO_CRITERIO[banco.criterioBotaFora],
+        criterioVala:
+          banco.criterioVala === 'corsan'
+            ? 'Larguras de vala e escoramento: tabela de solos da CORSAN (Caderno de Encargos, Cap. 04), por DN, profundidade e solo.'
+            : 'Larguras de vala: ABNT NBR 17015:2023, Anexo B, Tabela B.1 (esgoto), por DN, cota de corte e tipo de escoramento.',
         ruas: true,
       }),
-    )
-  }
+    [projeto, plano, escala, banco.criterioBotaFora, banco.criterioVala],
+  )
 
   if (!plano.length) return <p className="vazio pad">Sem trechos calculados: trace a rede e informe as cotas do terreno.</p>
 
@@ -66,13 +69,13 @@ export default function Escavacao() {
         </label>
       </div>
       <div className="aviso-faixa">
-        <b>Critérios.</b> Largura de vala e escoramento pela tabela de solos da CORSAN (Caderno de Encargos, Cap. 04), conforme diâmetro,
-        profundidade máxima da vala no trecho e tipo de solo. A NR-18 exige estabilidade garantida (escoramento ou talude) em escavações com
-        mais de 1,25 m. {TEXTO_CRITERIO[banco.criterioBotaFora]} (h = profundidade máxima da vala no trecho).
-        {banco.criterioVala !== 'corsan' && (
-          <div>
-            O orçamento está usando as tabelas por material; escolha “Tabela CORSAN” acima para que as quantidades sigam esta planta.
-          </div>
+        <b>Critérios.</b>{' '}
+        {banco.criterioVala === 'corsan'
+          ? 'Largura de vala e escoramento pela tabela de solos da CORSAN (Cap. 04), conforme DN, profundidade máxima do trecho e solo.'
+          : 'Largura de vala pela ABNT NBR 17015:2023 (Anexo B, Tabela B.1 – esgoto), conforme DN, cota de corte máxima do trecho e tipo de escoramento. O tipo de escoramento é indicativo (profundidade e solo); o definitivo vem do cálculo do escoramento (NBR 17015, 4.2.7).'}{' '}
+        Escavações com mais de 1,25 m devem ser escoradas ou ter taludes (NR-18, 18.7.2.8). {TEXTO_CRITERIO[banco.criterioBotaFora]}.
+        {banco.criterioVala === 'manual' && (
+          <div>O orçamento está usando as tabelas por material; escolha NBR 17015 ou CORSAN acima para que as quantidades sigam esta planta.</div>
         )}
       </div>
       <div className="barra-tabela">
@@ -84,10 +87,10 @@ export default function Escavacao() {
             ))}
           </select>
         </label>
-        <button className="primario" onClick={exportar}>
-          Exportar planta de escavação (DXF)
-        </button>
+        <span className="espaco" />
+        <BotoesExportar desenho={desenho} nome="planta de escavação" />
       </div>
+      <VisualizadorDesenho desenho={desenho} />
       <table className="tabela quant">
         <thead>
           <tr>

@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@node-projects/acad-ts": "^3.7.0",
     "dxf-parser": "^1.1.2",
     "maplibre-gl": "^5.24.1",
     "proj4": "^2.23.0",

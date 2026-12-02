@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { baixarArquivo } from './arquivo'
-import { dxfPerfil } from './exportarDxf'
+import { paraDwg, paraDxf } from './desenho'
+import { desenharPerfil } from './plantas'
 import { coletores, montarPerfil, passoEscala, type Perfil as TPerfil } from './perfil'
 import { fmt, statusPorTrecho, useResultado } from './resultado'
 import { useProjeto } from './store'
@@ -42,6 +43,7 @@ export default function Perfil() {
   const [laminaInicio, setLaminaInicio] = useState(true)
   const [escH, setEscH] = useState(1000)
   const [escV, setEscV] = useState(100)
+  const opPerfil = { escalaH: escH, escalaV: escV, titulo: `${nomeProjeto} - coletor ${coletor}${ateExutorio ? ' até o exutório' : ''}` }
 
   const perfil = useMemo(
     () => montarPerfil(rede, resultado, coletor, ateExutorio, (id) => materiais.find((m) => m.id === id)?.nome ?? id),
@@ -125,16 +127,15 @@ export default function Perfil() {
           </select>
         </label>
         <button
-          onClick={() =>
-            perfil &&
-            baixarArquivo(
-              `${nomeArq}.dxf`,
-              dxfPerfil(perfil, { escalaH: escH, escalaV: escV, titulo: `${nomeProjeto} - coletor ${coletor}${ateExutorio ? ' até o exutório' : ''}` }),
-            )
-          }
+          className="primario"
+          onClick={async () => {
+            if (!perfil) return
+            baixarArquivo(`${nomeArq}.dwg`, await paraDwg(desenharPerfil(perfil, opPerfil)))
+          }}
         >
-          Exportar DXF
+          Exportar DWG
         </button>
+        <button onClick={() => perfil && baixarArquivo(`${nomeArq}.dxf`, paraDxf(desenharPerfil(perfil, opPerfil)))}>Exportar DXF</button>
         <button onClick={exportarSVG}>Exportar SVG</button>
         <button onClick={exportarPNG}>Exportar PNG</button>
       </div>

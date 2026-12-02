@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FAIXAS_ESCAVACAO } from '../engine'
 import { baixarArquivo } from './arquivo'
+import BancoCustosView from './BancoCustos'
 import { fmt, moeda, useOrcamento } from './resultado'
 import { useProjeto } from './store'
 
@@ -12,28 +13,44 @@ function csv(linhas: (string | number)[][]) {
   return new Blob(['﻿' + linhas.map((l) => l.map(esc).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' })
 }
 
+type Vista = 'planilha' | 'trechos' | 'banco'
+function SeletorVista({ vista, setVista }: { vista: Vista; setVista: (v: Vista) => void }) {
+  return (
+    <div className="segmentado">
+      <button className={vista === 'planilha' ? 'ativo' : ''} onClick={() => setVista('planilha')}>
+        Planilha orçamentária
+      </button>
+      <button className={vista === 'trechos' ? 'ativo' : ''} onClick={() => setVista('trechos')}>
+        Quantitativos por trecho
+      </button>
+      <button className={vista === 'banco' ? 'ativo' : ''} onClick={() => setVista('banco')}>
+        Preços e materiais
+      </button>
+    </div>
+  )
+}
+
 export default function Orcamento() {
-  const [vista, setVista] = useState<'planilha' | 'trechos'>('planilha')
+  const [vista, setVista] = useState<'planilha' | 'trechos' | 'banco'>('planilha')
   const o = useOrcamento()
   const nome = useProjeto((s) => s.projeto.nome)
   const bdi = useProjeto((s) => s.projeto.banco.bdi)
-  const setAba = useProjeto((s) => s.setAba)
 
+  if (vista === 'banco')
+    return (
+      <div className="orc-banco">
+        <div className="barra-tabela perfil-barra pad-barra">
+          <SeletorVista vista={vista} setVista={setVista} />
+        </div>
+        <BancoCustosView />
+      </div>
+    )
   if (!o.trechos.length) return <p className="vazio pad">Sem quantitativos: trace e dimensione a rede primeiro.</p>
 
   return (
     <div className="tabela-wrap">
       <div className="barra-tabela perfil-barra">
-        <div className="segmentado">
-          <button className={vista === 'planilha' ? 'ativo' : ''} onClick={() => setVista('planilha')}>
-            Planilha orçamentária
-          </button>
-          <button className={vista === 'trechos' ? 'ativo' : ''} onClick={() => setVista('trechos')}>
-            Quantitativos por trecho
-          </button>
-        </div>
-        <span className="espaco" />
-        <button onClick={() => setAba('banco')}>Editar preços</button>
+        <SeletorVista vista={vista} setVista={setVista} />
       </div>
       <div className="aviso-faixa">
         Preços vindos do <b>banco de custos</b> do projeto. Se você ainda não os atualizou, os valores são apenas ilustrativos.
