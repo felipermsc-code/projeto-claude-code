@@ -34,14 +34,15 @@ describe('fórmulas de resistência', () => {
     const Q = vazaoParaLamina(0.3, 1, 0.005, { metodo: 'manning', n: 0.013 })
     expect(Q).toBeCloseTo(0.06838, 4)
   })
-  it('fórmula universal satisfaz Colebrook-White', () => {
+  it('fórmula universal satisfaz Colebrook-White para condutos livres', () => {
     const D = 0.3
     const I = 0.005
     const k = 0.001
-    const v = velocidade({ metodo: 'universal', k }, D / 4, I)
+    const Rh = D / 4
+    const v = velocidade({ metodo: 'universal', k }, Rh, I)
     const f = (2 * G * D * I) / v ** 2
     const Re = (v * D) / NU
-    const residuo = 1 / Math.sqrt(f) + 2 * Math.log10(k / (3.71 * D) + 2.51 / (Re * Math.sqrt(f)))
+    const residuo = 1 / Math.sqrt(f) + 2 * Math.log10(k / (12 * Rh) + 2.51 / (Re * Math.sqrt(f)))
     expect(Math.abs(residuo)).toBeLessThan(1e-9)
   })
 })

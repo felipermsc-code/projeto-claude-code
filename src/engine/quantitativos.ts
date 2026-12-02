@@ -17,6 +17,8 @@ export interface PrecoTubo {
   fornecimento: number
   /** R$/m */
   assentamento: number
+  /** largura mínima de vala (m): usada quando maior que a da tabela */
+  larguraMinima?: number | null
 }
 
 export interface TipoPV {
@@ -236,7 +238,8 @@ export function orcar(
       (banco.escoramentoAutomatico ? escoramentoAutomatico(banco, Math.max(h0, h1)) : esc.get(banco.escoramentoPadraoId)) ||
       banco.escoramentos[0]
     const p = (t.pavimentoId && pav.get(t.pavimentoId)) || pav.get(banco.pavimentoPadraoId) || banco.pavimentos[0]
-    const B = larguraVala(tabelaDoMaterial(mats.get(r.materialId)), r.diametro, hMed, e?.classe ?? 'sem')
+    const pt = precoTubo(r.materialId, r.diametro)
+    const B = Math.max(larguraVala(tabelaDoMaterial(mats.get(r.materialId)), r.diametro, hMed, e?.classe ?? 'sem'), pt?.larguraMinima ?? 0)
     const faixas = volumesPorFaixa(L, B, h0, h1)
     const escavacao = faixas.reduce((a, b) => a + b, 0)
     const D = r.diametro / 1000
@@ -245,7 +248,6 @@ export function orcar(
     const reaterro = Math.max(0, escavacao - volumeTubo) * (compactado ? EMPOLAMENTO_COMPACTADO : 1)
     const areaEscoramento = 2 * L * hMed
     const areaPavimento = B * L
-    const pt = precoTubo(r.materialId, r.diametro)
     if (!pt) avisos.push(`Sem preço para tubo ${mats.get(r.materialId)?.nome ?? r.materialId} DN ${r.diametro}`)
     const custoDireto =
       faixas.reduce((s, v, i) => s + v * banco.escavacao[i], 0) +

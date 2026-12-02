@@ -50,7 +50,7 @@ export const PARAMETROS_PADRAO: ParametrosCalculo = {
   laminaMaxima: 0.75,
   laminaMaximaAerada: 0.5,
   distanciaMaximaPV: 100,
-  alturaBerco: 0.15,
+  alturaBerco: 0,
   metodo: 'manning',
   ajusteRugosidade: 'material',
   materialPadraoId: 'pvc',
@@ -66,7 +66,9 @@ function precosTubos(materiais: Material[]): PrecoTubo[] {
     m.diametros.map((d) => {
       const [f, a] = fator[m.id] ?? [0.8, 0.3]
       const forn = Math.round(f * Math.pow(d / 10, 1.6))
-      return { materialId: m.id, diametro: d, fornecimento: forn, assentamento: Math.round(Math.max(10, a * forn)) }
+      // larguras mínimas de vala observadas no programa de referência (PVC)
+      const larg: Record<number, number> = m.id === 'pvc' ? { 100: 0.65, 150: 0.8, 200: 0.85 } : {}
+      return { materialId: m.id, diametro: d, fornecimento: forn, assentamento: Math.round(Math.max(10, a * forn)), larguraMinima: larg[d] ?? null }
     }),
   )
 }

@@ -112,7 +112,7 @@ ${p.materiais.map((m) => linha([m.nome, fmt(m.n, 3), fmt(m.kMm, 2), m.diametros.
 <p><b>Hidráulica.</b> Escoamento livre em regime uniforme em seção circular parcialmente cheia, com ${
     pr.metodo === 'manning'
       ? 'a fórmula de Manning: <div class="formula">V = (1/n) · R<sub>h</sub><sup>2/3</sup> · I<sup>1/2</sup></div>'
-      : 'a fórmula universal com Colebrook-White: <div class="formula">V = −2 √(2 g D<sub>h</sub> I) · log<sub>10</sub>[ k/(3,71 D<sub>h</sub>) + 2,51 ν / (D<sub>h</sub> √(2 g D<sub>h</sub> I)) ], &nbsp; D<sub>h</sub> = 4 R<sub>h</sub></div>'
+      : 'a fórmula universal com Colebrook-White: <div class="formula">V = −2 √(2 g D<sub>h</sub> I) · log<sub>10</sub>[ k/(12 R<sub>h</sub>) + 2,51 ν / (D<sub>h</sub> √(2 g D<sub>h</sub> I)) ], &nbsp; D<sub>h</sub> = 4 R<sub>h</sub></div>'
   }</p>
 <p><b>Autolimpeza.</b> A declividade mínima de cada trecho é a que produz a tensão trativa mínima com a vazão de início de plano:</p>
 <div class="formula">σ = γ · R<sub>h</sub> · I ≥ σ<sub>mín</sub>, &nbsp; γ = 10<sup>4</sup> N/m³</div>

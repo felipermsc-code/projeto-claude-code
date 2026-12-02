@@ -193,6 +193,7 @@ export default function BancoCustosView() {
             { titulo: 'DN (mm)', tipo: 'fixo', get: (t) => String(t.diametro) },
             { titulo: 'Fornecimento (R$/m)', tipo: 'numero', casas: 2, get: (t) => t.fornecimento, set: (t, v) => ({ ...t, fornecimento: v }) },
             { titulo: 'Assentamento (R$/m)', tipo: 'numero', casas: 2, get: (t) => t.assentamento, set: (t, v) => ({ ...t, assentamento: v }) },
+            { titulo: 'Largura mín. de vala (m)', tipo: 'numero', casas: 2, get: (t) => t.larguraMinima ?? null, set: (t, v) => ({ ...t, larguraMinima: v || null }) },
           ]}
         />
       </section>
