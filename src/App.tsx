@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { baixarArquivo } from './app/arquivo'
 import DialogoParametros from './app/DialogoParametros'
+import BancoCustosView from './app/BancoCustos'
 import MapView from './app/MapView'
+import Orcamento from './app/Orcamento'
 import Perfil from './app/Perfil'
 import PainelPropriedades from './app/PainelPropriedades'
 import { PlanilhaNos, PlanilhaObservacoes, PlanilhaResultados, PlanilhaTrechos } from './app/Planilhas'
@@ -16,6 +18,8 @@ const ABAS: [Aba, string][] = [
   ['trechos', 'Trechos'],
   ['resultados', 'Resultados'],
   ['perfil', 'Perfil'],
+  ['orcamento', 'Orçamento'],
+  ['banco', 'Banco de custos'],
   ['observacoes', 'Observações'],
 ]
 
@@ -166,6 +170,8 @@ export default function App() {
           {aba === 'trechos' && <PlanilhaTrechos />}
           {aba === 'resultados' && <PlanilhaResultados />}
           {aba === 'perfil' && <Perfil />}
+          {aba === 'orcamento' && <Orcamento />}
+          {aba === 'banco' && <BancoCustosView />}
           {aba === 'observacoes' && <PlanilhaObservacoes />}
         </section>
         {(aba === 'mapa' || selecao) && <PainelPropriedades />}

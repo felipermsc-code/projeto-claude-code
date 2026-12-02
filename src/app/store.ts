@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import {
+  BANCO_PADRAO,
   MATERIAIS_PADRAO,
+  type BancoCustos,
   PARAMETROS_PADRAO,
   type Material,
   type No,
@@ -17,10 +19,11 @@ export interface Projeto {
   rede: Rede
   parametros: ParametrosCalculo
   materiais: Material[]
+  banco: BancoCustos
 }
 
 export type Ferramenta = 'selecionar' | 'tracar'
-export type Aba = 'mapa' | 'nos' | 'trechos' | 'resultados' | 'perfil' | 'observacoes'
+export type Aba = 'mapa' | 'nos' | 'trechos' | 'resultados' | 'perfil' | 'orcamento' | 'banco' | 'observacoes'
 export type Selecao = { tipo: 'no' | 'trecho'; id: string } | null
 
 const CHAVE_LOCAL = 'rede-esgoto:projeto'
@@ -34,6 +37,7 @@ export function projetoNovo(): Projeto {
     rede: { nos: [], trechos: [] },
     parametros: structuredClone(PARAMETROS_PADRAO),
     materiais: structuredClone(MATERIAIS_PADRAO),
+    banco: structuredClone(BANCO_PADRAO),
   }
 }
 
@@ -57,6 +61,7 @@ export function normalizar(p: Partial<Projeto>): Projeto {
     rede: p.rede ?? base.rede,
     parametros: { ...base.parametros, ...(p.parametros ?? {}) },
     materiais: p.materiais?.length ? p.materiais : base.materiais,
+    banco: { ...base.banco, ...(p.banco ?? {}) },
   }
 }
 
@@ -104,6 +109,8 @@ interface Estado {
   /** várias alterações de uma vez (colar coluna do Excel), um só passo de desfazer */
   atualizarEmLote: (nos: { id: string; patch: Partial<No> }[], trechos: { id: string; patch: Partial<Trecho> }[]) => void
   atualizarParametros: (patch: Partial<ParametrosCalculo>) => void
+  atualizarBanco: (fn: (b: BancoCustos) => BancoCustos) => void
+  atualizarMateriais: (fn: (m: Material[]) => Material[]) => void
   removerSelecao: () => void
   dividirTrecho: (id: string) => void
   inverterTrecho: (id: string) => void
@@ -266,6 +273,9 @@ export const useProjeto = create<Estado>((set, get) => ({
         },
       }
     }),
+
+  atualizarBanco: (fn) => get().alterar((p) => ({ ...p, banco: fn(p.banco) })),
+  atualizarMateriais: (fn) => get().alterar((p) => ({ ...p, materiais: fn(p.materiais) })),
 
   atualizarParametros: (patch) => get().alterar((p) => ({ ...p, parametros: { ...p.parametros, ...patch } })),
 

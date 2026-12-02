@@ -1,3 +1,4 @@
+import type { BancoCustos, PrecoTubo } from './quantitativos'
 import type { Material, ParametrosCalculo } from './tipos'
 
 /**
@@ -12,6 +13,7 @@ export const MATERIAIS_PADRAO: Material[] = [
     n: 0.013,
     kMm: 0.6,
     diametros: [100, 150, 200, 250, 300, 350, 400],
+    tabelaVala: 'pvc',
   },
   {
     id: 'ceramico',
@@ -19,6 +21,7 @@ export const MATERIAIS_PADRAO: Material[] = [
     n: 0.013,
     kMm: 1.0,
     diametros: [100, 150, 200, 250, 300, 350, 375, 400, 450],
+    tabelaVala: 'ceramico',
   },
   {
     id: 'concreto',
@@ -26,6 +29,7 @@ export const MATERIAIS_PADRAO: Material[] = [
     n: 0.013,
     kMm: 1.0,
     diametros: [300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1500],
+    tabelaVala: 'concreto',
   },
 ]
 
@@ -50,4 +54,55 @@ export const PARAMETROS_PADRAO: ParametrosCalculo = {
   metodo: 'manning',
   ajusteRugosidade: 'material',
   materialPadraoId: 'pvc',
+}
+
+/**
+ * Preços ILUSTRATIVOS, apenas para o programa funcionar de imediato.
+ * Devem ser substituídos pelos da tabela de referência do usuário (ex.: SINAPI).
+ */
+function precosTubos(materiais: Material[]): PrecoTubo[] {
+  const fator: Record<string, [number, number]> = { pvc: [0.9, 0.25], ceramico: [0.8, 0.3], concreto: [0.55, 0.3] }
+  return materiais.flatMap((m) =>
+    m.diametros.map((d) => {
+      const [f, a] = fator[m.id] ?? [0.8, 0.3]
+      const forn = Math.round(f * Math.pow(d / 10, 1.6))
+      return { materialId: m.id, diametro: d, fornecimento: forn, assentamento: Math.round(Math.max(10, a * forn)) }
+    }),
+  )
+}
+
+export const BANCO_PADRAO: BancoCustos = {
+  tubos: precosTubos(MATERIAIS_PADRAO),
+  pvs: [
+    { sigla: 'PV', descricao: 'Poço de visita', custoPorMetro: 1500 },
+    { sigla: 'PI', descricao: 'Poço de inspeção', custoPorMetro: 900 },
+    { sigla: 'TL', descricao: 'Terminal de limpeza', custoPorMetro: 400 },
+    { sigla: 'CP', descricao: 'Caixa de passagem', custoPorMetro: 600 },
+    { sigla: 'TQ', descricao: 'PV com tubo de queda', custoPorMetro: 1900 },
+    { sigla: 'TIL', descricao: 'Tubo de inspeção e limpeza', custoPorMetro: 500 },
+  ],
+  pavimentos: [
+    { id: 'asfalto', nome: 'Asfáltico', retirada: 25, recomposicao: 110 },
+    { id: 'paralelepipedo', nome: 'Paralelepípedo', retirada: 15, recomposicao: 60 },
+    { id: 'bloquete', nome: 'Bloco intertravado', retirada: 12, recomposicao: 55 },
+    { id: 'concreto', nome: 'Concreto', retirada: 35, recomposicao: 140 },
+    { id: 'cimentado', nome: 'Calçada cimentada', retirada: 20, recomposicao: 70 },
+    { id: 'gramado', nome: 'Gramado', retirada: 0, recomposicao: 15 },
+    { id: 'sem', nome: 'Sem revestimento', retirada: 0, recomposicao: 0 },
+  ],
+  escoramentos: [
+    { id: 'sem', nome: 'Sem escoramento', classe: 'sem', profMin: 0, profMax: 1.25, custo: 0 },
+    { id: 'pontalete', nome: 'Pontaleteamento', classe: 'sem', profMin: 1.25, profMax: 2, custo: 18 },
+    { id: 'descontinuo', nome: 'Descontínuo', classe: 'descontinuo', profMin: 2, profMax: 3, custo: 30 },
+    { id: 'continuo', nome: 'Contínuo', classe: 'descontinuo', profMin: 3, profMax: 4, custo: 45 },
+    { id: 'especial', nome: 'Especial', classe: 'especial', profMin: 4, profMax: 6, custo: 70 },
+    { id: 'metalico', nome: 'Metálico-madeira', classe: 'metalico', profMin: 6, profMax: 99, custo: 120 },
+  ],
+  escavacao: [45, 55, 70, 90],
+  reaterro: 35,
+  bdi: 25,
+  pavimentoPadraoId: 'asfalto',
+  escoramentoAutomatico: true,
+  escoramentoPadraoId: 'sem',
+  aterroCompactadoPadrao: false,
 }

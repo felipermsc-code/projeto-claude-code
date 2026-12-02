@@ -1,14 +1,42 @@
-import { useMemo } from 'react'
-import { dimensionar, type ResultadoCalculo } from '../engine'
+import { dimensionar, orcar, type Orcamento, type ResultadoCalculo } from '../engine'
 import { useProjeto } from './store'
+
+/**
+ * Memoriza o último cálculo pela identidade das entradas, para que todos os
+ * componentes compartilhem o mesmo resultado (o estado é imutável).
+ */
+function memo<A extends unknown[], R>(fn: (...a: A) => R): (...a: A) => R {
+  let ultA: A | null = null
+  let ultR: R
+  return (...a: A) => {
+    if (!ultA || a.length !== ultA.length || a.some((x, i) => x !== ultA![i])) {
+      ultA = a
+      ultR = fn(...a)
+    }
+    return ultR
+  }
+}
+const dimensionarMemo = memo(dimensionar)
+const orcarMemo = memo(orcar)
 
 /** Resultado do dimensionamento, recalculado automaticamente a cada alteração. */
 export function useResultado(): ResultadoCalculo {
   const rede = useProjeto((s) => s.projeto.rede)
   const parametros = useProjeto((s) => s.projeto.parametros)
   const materiais = useProjeto((s) => s.projeto.materiais)
-  return useMemo(() => dimensionar(rede, parametros, materiais), [rede, parametros, materiais])
+  return dimensionarMemo(rede, parametros, materiais)
 }
+
+/** Quantitativos e orçamento, recalculados a cada alteração. */
+export function useOrcamento(): Orcamento {
+  const rede = useProjeto((s) => s.projeto.rede)
+  const materiais = useProjeto((s) => s.projeto.materiais)
+  const banco = useProjeto((s) => s.projeto.banco)
+  const resultado = useResultado()
+  return orcarMemo(rede, resultado, materiais, banco)
+}
+
+export const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 export type StatusTrecho = 'ok' | 'aviso' | 'erro' | 'pendente'
 

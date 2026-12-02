@@ -587,3 +587,87 @@ legend {
 .perfil-caixa svg {
   display: block;
 }
+
+/* ---------- orçamento e banco ---------- */
+.aviso-faixa {
+  background: #fff8e6;
+  border: 1px solid #f1d59a;
+  border-radius: var(--raio);
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 1100px;
+}
+.tabela.orcamento td {
+  padding: 5px 10px;
+  text-align: right;
+}
+.tabela.orcamento td.desc,
+.tabela.orcamento tr.linha-grupo td:nth-child(2),
+.tabela.orcamento tr.soma td:nth-child(2) {
+  text-align: left;
+  white-space: normal;
+  min-width: 380px;
+}
+.tabela.orcamento td.un,
+.tabela.orcamento td:first-child {
+  text-align: center;
+}
+.tabela.orcamento tr.linha-grupo td {
+  background: #eef3f9;
+  font-weight: 600;
+}
+.tabela.orcamento tr.soma td {
+  font-weight: 600;
+  background: #f6f8fa;
+}
+.tabela.orcamento tr.total td {
+  font-size: 15px;
+  background: #e4effd;
+}
+.tabela.quant td.calc {
+  padding: 5px 8px;
+}
+.tabela.quant select {
+  min-width: 140px;
+}
+.banco section {
+  margin-bottom: 26px;
+}
+.banco h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.grade-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  column-gap: 24px;
+  max-width: 1100px;
+  background: #fff;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 12px;
+}
+.grade-campos .linha {
+  grid-template-columns: 1fr 160px;
+}
+.adicionar {
+  margin-top: 6px;
+}
+.tabela td.remover {
+  text-align: center;
+}
+.tabela td.remover button {
+  border: none;
+  background: none;
+  color: var(--erro);
+  font-size: 16px;
+  padding: 2px 8px;
+}
+.barra-tabela {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}

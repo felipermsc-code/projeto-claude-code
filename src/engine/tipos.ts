@@ -1,4 +1,5 @@
 import type { AjusteRugosidade } from './hidraulica'
+import type { TabelaVala } from './quantitativos'
 
 /** Nó da rede (PV, TL, TIL, CP...). Coordenadas planas em metros (UTM ou arbitrárias). */
 export interface No {
@@ -37,6 +38,10 @@ export interface Trecho {
   recobrimentoMinimo?: number | null
   /** sobrescreve a profundidade máxima global (m) */
   profundidadeMaxima?: number | null
+  // quantitativos (null/ausente = padrão do banco de custos)
+  pavimentoId?: string | null
+  escoramentoId?: string | null
+  aterroCompactado?: boolean | null
 }
 
 export interface Rede {
@@ -53,6 +58,8 @@ export interface Material {
   kMm: number
   /** diâmetros comerciais disponíveis (mm) */
   diametros: number[]
+  /** tabela de larguras de vala aplicável */
+  tabelaVala?: TabelaVala
 }
 
 export interface DadosEtapa {

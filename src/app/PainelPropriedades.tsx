@@ -1,5 +1,5 @@
 import { CampoNumero, CampoTexto, TIPOS_NO } from './campos'
-import { fmt, useResultado } from './resultado'
+import { fmt, moeda, useOrcamento, useResultado } from './resultado'
 import { useProjeto } from './store'
 
 function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
@@ -28,6 +28,7 @@ export default function PainelPropriedades() {
   const projeto = useProjeto((s) => s.projeto)
   const { atualizarNo, atualizarTrecho, removerSelecao, dividirTrecho, inverterTrecho, setSelecao, setAba } = useProjeto()
   const resultado = useResultado()
+  const orcamento = useOrcamento()
 
   if (!selecao) {
     const n = projeto.rede.trechos.length
@@ -209,6 +210,54 @@ export default function PainelPropriedades() {
           </div>
         </>
       )}
+      {r && (() => {
+        const q = orcamento.trechos.find((x) => x.trechoId === t.id)
+        const { banco } = projeto
+        const nomeEsc = (id: string) => banco.escoramentos.find((e) => e.id === id)?.nome ?? id
+        return (
+          <>
+            <h3>Quantitativos</h3>
+            <Linha rotulo="Pavimento">
+              <select value={t.pavimentoId ?? ''} onChange={(e) => atualizarTrecho(t.id, { pavimentoId: e.target.value || null })}>
+                <option value="">Padrão do projeto</option>
+                {banco.pavimentos.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome}
+                  </option>
+                ))}
+              </select>
+            </Linha>
+            <Linha rotulo="Escoramento">
+              <select value={t.escoramentoId ?? ''} onChange={(e) => atualizarTrecho(t.id, { escoramentoId: e.target.value || null })}>
+                <option value="">{banco.escoramentoAutomatico ? 'Automático' : 'Padrão'}{q ? `: ${nomeEsc(q.escoramentoId)}` : ''}</option>
+                {banco.escoramentos.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.nome}
+                  </option>
+                ))}
+              </select>
+            </Linha>
+            <Linha rotulo="Reaterro compactado">
+              <select
+                value={t.aterroCompactado == null ? '' : t.aterroCompactado ? 's' : 'n'}
+                onChange={(e) => atualizarTrecho(t.id, { aterroCompactado: e.target.value === '' ? null : e.target.value === 's' })}
+              >
+                <option value="">Padrão do projeto</option>
+                <option value="s">Sim</option>
+                <option value="n">Não</option>
+              </select>
+            </Linha>
+            {q && (
+              <div className="resumo">
+                <Valor rotulo="Largura da vala" v={fmt(q.larguraVala)} un="m" />
+                <Valor rotulo="Escavação" v={fmt(q.escavacao)} un="m³" />
+                <Valor rotulo="Reaterro" v={fmt(q.reaterro)} un="m³" />
+                <Valor rotulo="Custo (sem PVs)" v={moeda(q.custoDireto)} />
+              </div>
+            )}
+          </>
+        )
+      })()}
       <Observacoes itens={obs.map((o) => o.mensagem)} />
       <div className="acoes">
         {r && (
