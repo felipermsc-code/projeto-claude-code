@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { baixarArquivo } from './app/arquivo'
 import DialogoParametros from './app/DialogoParametros'
 import MapView from './app/MapView'
+import Perfil from './app/Perfil'
 import PainelPropriedades from './app/PainelPropriedades'
 import { PlanilhaNos, PlanilhaObservacoes, PlanilhaResultados, PlanilhaTrechos } from './app/Planilhas'
 import { projetoExemplo } from './app/exemplo'
@@ -13,6 +15,7 @@ const ABAS: [Aba, string][] = [
   ['nos', 'Nós'],
   ['trechos', 'Trechos'],
   ['resultados', 'Resultados'],
+  ['perfil', 'Perfil'],
   ['observacoes', 'Observações'],
 ]
 
@@ -80,11 +83,7 @@ export default function App() {
   function salvar() {
     const p = useProjeto.getState().projeto
     const blob = new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `${p.nome || 'projeto'}.esgoto.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
+    baixarArquivo(`${p.nome || 'projeto'}.esgoto.json`, blob)
   }
 
   async function abrir(e: React.ChangeEvent<HTMLInputElement>) {
@@ -166,6 +165,7 @@ export default function App() {
           {aba === 'nos' && <PlanilhaNos />}
           {aba === 'trechos' && <PlanilhaTrechos />}
           {aba === 'resultados' && <PlanilhaResultados />}
+          {aba === 'perfil' && <Perfil />}
           {aba === 'observacoes' && <PlanilhaObservacoes />}
         </section>
         {(aba === 'mapa' || selecao) && <PainelPropriedades />}

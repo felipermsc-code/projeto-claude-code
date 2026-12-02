@@ -20,7 +20,7 @@ export interface Projeto {
 }
 
 export type Ferramenta = 'selecionar' | 'tracar'
-export type Aba = 'mapa' | 'nos' | 'trechos' | 'resultados' | 'observacoes'
+export type Aba = 'mapa' | 'nos' | 'trechos' | 'resultados' | 'perfil' | 'observacoes'
 export type Selecao = { tipo: 'no' | 'trecho'; id: string } | null
 
 const CHAVE_LOCAL = 'rede-esgoto:projeto'

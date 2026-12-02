@@ -26,7 +26,7 @@ function Valor({ rotulo, v, un }: { rotulo: string; v: string; un?: string }) {
 export default function PainelPropriedades() {
   const selecao = useProjeto((s) => s.selecao)
   const projeto = useProjeto((s) => s.projeto)
-  const { atualizarNo, atualizarTrecho, removerSelecao, dividirTrecho, inverterTrecho, setSelecao } = useProjeto()
+  const { atualizarNo, atualizarTrecho, removerSelecao, dividirTrecho, inverterTrecho, setSelecao, setAba } = useProjeto()
   const resultado = useResultado()
 
   if (!selecao) {
@@ -211,6 +211,11 @@ export default function PainelPropriedades() {
       )}
       <Observacoes itens={obs.map((o) => o.mensagem)} />
       <div className="acoes">
+        {r && (
+          <button className="primario" onClick={() => setAba('perfil')}>
+            Ver perfil do coletor
+          </button>
+        )}
         <button onClick={() => dividirTrecho(t.id)}>Dividir ao meio</button>
         <button onClick={() => inverterTrecho(t.id)}>Inverter sentido</button>
         <button className="perigo" onClick={removerSelecao}>

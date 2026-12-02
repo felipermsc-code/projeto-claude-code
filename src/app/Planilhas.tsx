@@ -1,4 +1,5 @@
 import type { No, Trecho } from '../engine'
+import { baixarArquivo } from './arquivo'
 import { CampoNumero, CampoTexto, TIPOS_NO, lerNumero } from './campos'
 import { fmt, statusPorTrecho, useResultado } from './resultado'
 import { useProjeto } from './store'
@@ -270,11 +271,7 @@ export function PlanilhaResultados() {
     const corpo = linhas.map((r) => cols.flatMap((c) => c.v(r)))
     const csv = [cab, ...corpo].map((l) => l.map(esc).join(';')).join('\r\n')
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `${projeto.nome || 'projeto'} - resultados.csv`
-    a.click()
-    URL.revokeObjectURL(a.href)
+    baixarArquivo(`${projeto.nome || 'projeto'} - resultados.csv`, blob)
   }
 
   if (!linhas.length) return <p className="vazio pad">Sem resultados: trace a rede e informe as cotas do terreno.</p>
