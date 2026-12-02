@@ -194,7 +194,7 @@ describe('casos especiais', () => {
     expect(setenta.observacoes.filter((o) => o.nivel === 'erro')).toEqual([])
   })
 
-  it('cota de fundo fixa do nó: saída nessa cota e chegada no exutório', () => {
+  it('cota de fundo fixa do nó: saída nessa cota; chegada calculada com degrau', () => {
     const rede: Rede = {
       nos: [no('1', 0, 0, 100), no('2', 80, 0, 99.5, { cotaFundoFixa: 97.9 }), no('3', 160, 0, 99, { cotaFundoFixa: 97.2 })],
       trechos: [tr('T1', '1', '2'), tr('T2', '2', '3')],
@@ -204,8 +204,24 @@ describe('casos especiais', () => {
     const t2 = res.trechos.find((t) => t.trechoId === 'T2')!
     expect(t2.cotaColetorMontante).toBeCloseTo(97.9, 9)
     expect(t1.cotaColetorJusante).toBeGreaterThanOrEqual(97.9 - 1e-9)
-    expect(t2.cotaColetorJusante).toBeCloseTo(97.2, 9)
+    // a chegada no PV final NÃO acompanha o fundo: fica pela declividade mínima
+    expect(t2.declividade).toBeCloseTo(t2.declividadeMinima, 9)
+    expect(t2.cotaColetorJusante).toBeGreaterThan(97.2)
+    const n3 = res.nos.find((n) => n.noId === '3')!
+    expect(n3.cotaFundo).toBeCloseTo(97.2, 9)
+    expect(n3.quedaMaxima).toBeCloseTo(t2.cotaColetorJusante - 97.2, 9)
     expect(res.nos.find((n) => n.noId === '2')!.cotaFundo).toBeCloseTo(97.9, 9)
+  })
+
+  it('fundo fixado acima do tubo calculado: a chegada sobe até o fundo', () => {
+    const rede: Rede = {
+      nos: [no('1', 0, 0, 100), no('2', 80, 0, 99, { cotaFundoFixa: 98.4 })],
+      trechos: [tr('T1', '1', '2')],
+    }
+    const res = dimensionar(rede, p, MATERIAIS_PADRAO)
+    const t1 = res.trechos[0]
+    expect(t1.cotaColetorJusante).toBeCloseTo(98.4, 9)
+    expect(res.nos.find((n) => n.noId === '2')!.quedaMaxima).toBe(0)
   })
 
   it('trecho existente é marcado e avisa quando falta o diâmetro', () => {

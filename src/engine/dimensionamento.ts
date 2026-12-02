@@ -123,7 +123,6 @@ export function dimensionar(
       continue
     }
 
-    const temSaidaJusante = (topo.saida.get(t.noJusante) ?? []).length > 0
     const tentar = (Dmm: number): Tentativa => {
       const D = Dmm / 1000
       // Montante: recobrimento mínimo e concordância pela geratriz superior
@@ -162,10 +161,12 @@ export function dimensionar(
           I = iMin
           cj = cm - I * L
         }
-        // fundo do PV de jusante imposto: a chegada não fica abaixo dele; no
-        // exutório (sem saída) a chegada vai exatamente ao fundo informado
-        if (nj.cotaFundoFixa != null) {
-          cj = temSaidaJusante ? Math.max(cj, nj.cotaFundoFixa) : nj.cotaFundoFixa
+        // fundo do PV de jusante imposto: o tubo é calculado normalmente
+        // (declividade mínima e recobrimento) e chega na cota que resultar;
+        // se ficar acima do fundo, há degrau no PV. Só se ficar abaixo do
+        // fundo a chegada sobe até ele (com aviso se a declividade cair).
+        if (nj.cotaFundoFixa != null && cj < nj.cotaFundoFixa) {
+          cj = nj.cotaFundoFixa
           I = (cm - cj) / L
         }
       }
@@ -304,8 +305,11 @@ function resultadosNos(
     const rc = (chegadas.get(n.id) ?? []).map((c) => res.get(c.id)).filter(Boolean) as ResultadoTrecho[]
     const cotas = [...rs.map((r) => r.cotaColetorMontante), ...rc.map((c) => c.cotaColetorJusante)]
     if (!cotas.length) continue
+    // fundo fixado pelo usuário é o fundo da caixa, mesmo abaixo dos tubos
+    if (n.cotaFundoFixa != null) cotas.push(n.cotaFundoFixa)
     const fundo = Math.min(...cotas)
-    const saidaMaisBaixa = rs.length ? Math.min(...rs.map((r) => r.cotaColetorMontante)) : null
+    // degrau: diferença entre o tubo que chega e a saída (ou o fundo fixado, no PV final)
+    const saidaMaisBaixa = rs.length ? Math.min(...rs.map((r) => r.cotaColetorMontante)) : (n.cotaFundoFixa ?? null)
     const queda = saidaMaisBaixa != null ? Math.max(0, ...rc.map((c) => c.cotaColetorJusante - saidaMaisBaixa)) : 0
     let tipo = n.tipo || 'PV'
     if (queda > p.degrauMaximo + EPS) {
