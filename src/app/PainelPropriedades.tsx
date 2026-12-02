@@ -1,0 +1,233 @@
+import { CampoNumero, CampoTexto, TIPOS_NO } from './campos'
+import { fmt, useResultado } from './resultado'
+import { useProjeto } from './store'
+
+function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <label className="linha">
+      <span>{rotulo}</span>
+      {children}
+    </label>
+  )
+}
+
+function Valor({ rotulo, v, un }: { rotulo: string; v: string; un?: string }) {
+  return (
+    <div className="valor">
+      <span>{rotulo}</span>
+      <b>
+        {v}
+        {un && v !== '–' ? ` ${un}` : ''}
+      </b>
+    </div>
+  )
+}
+
+export default function PainelPropriedades() {
+  const selecao = useProjeto((s) => s.selecao)
+  const projeto = useProjeto((s) => s.projeto)
+  const { atualizarNo, atualizarTrecho, removerSelecao, dividirTrecho, inverterTrecho, setSelecao } = useProjeto()
+  const resultado = useResultado()
+
+  if (!selecao) {
+    const n = projeto.rede.trechos.length
+    return (
+      <aside className="painel">
+        <h2>Propriedades</h2>
+        <p className="vazio">
+          {n
+            ? 'Selecione um PV ou trecho no mapa (ferramenta Selecionar) para ver e editar os dados.'
+            : 'Comece traçando a rede: com a ferramenta Traçar, clique no mapa no ponto mais alto de cada coletor e siga para jusante.'}
+        </p>
+        <div className="resumo">
+          <Valor rotulo="PVs" v={String(projeto.rede.nos.length)} />
+          <Valor rotulo="Trechos" v={String(n)} />
+          <Valor rotulo="Extensão total" v={fmt(resultado.extensaoTotal, 1)} un="m" />
+        </div>
+      </aside>
+    )
+  }
+
+  if (selecao.tipo === 'no') {
+    const no = projeto.rede.nos.find((n) => n.id === selecao.id)
+    if (!no) return null
+    const r = resultado.nos.find((x) => x.noId === no.id)
+    const obs = resultado.observacoes.filter((o) => o.noId === no.id)
+    return (
+      <aside className="painel">
+        <h2>
+          PV {no.nome}
+          <button className="fechar" onClick={() => setSelecao(null)} aria-label="Fechar">
+            ×
+          </button>
+        </h2>
+        <Linha rotulo="Nome">
+          <CampoTexto valor={no.nome} aoMudar={(v) => atualizarNo(no.id, { nome: v })} />
+        </Linha>
+        <Linha rotulo="Tipo">
+          <select value={no.tipo} onChange={(e) => atualizarNo(no.id, { tipo: e.target.value })}>
+            {TIPOS_NO.map((t) => (
+              <option key={t.sigla} value={t.sigla}>
+                {t.sigla} – {t.nome}
+              </option>
+            ))}
+          </select>
+        </Linha>
+        <Linha rotulo="Cota do terreno (m)">
+          <CampoNumero
+            valor={no.cotaTerreno}
+            anulavel
+            casas={3}
+            placeholder="obrigatória"
+            className={no.cotaTerreno == null ? 'pendente' : ''}
+            aoMudar={(v) => atualizarNo(no.id, { cotaTerreno: v })}
+          />
+        </Linha>
+        <Linha rotulo="Vazão pontual início (l/s)">
+          <CampoNumero valor={no.vazaoPontualInicio} aoMudar={(v) => atualizarNo(no.id, { vazaoPontualInicio: v ?? 0 })} />
+        </Linha>
+        <Linha rotulo="Vazão pontual fim (l/s)">
+          <CampoNumero valor={no.vazaoPontualFim} aoMudar={(v) => atualizarNo(no.id, { vazaoPontualFim: v ?? 0 })} />
+        </Linha>
+        <Linha rotulo="E – UTM (m)">
+          <CampoNumero valor={no.x} casas={3} aoMudar={(v) => v != null && atualizarNo(no.id, { x: v })} />
+        </Linha>
+        <Linha rotulo="N – UTM (m)">
+          <CampoNumero valor={no.y} casas={3} aoMudar={(v) => v != null && atualizarNo(no.id, { y: v })} />
+        </Linha>
+
+        {r && (
+          <>
+            <h3>Resultado</h3>
+            <div className="resumo">
+              <Valor rotulo="Cota de fundo" v={fmt(r.cotaFundo, 3)} un="m" />
+              <Valor rotulo="Profundidade" v={fmt(r.profundidade, 2)} un="m" />
+              <Valor rotulo="Maior queda" v={fmt(r.quedaMaxima, 2)} un="m" />
+              <Valor rotulo="Tipo sugerido" v={r.tipoSugerido} />
+            </div>
+          </>
+        )}
+        <Observacoes itens={obs.map((o) => o.mensagem)} />
+        <div className="acoes">
+          <button className="perigo" onClick={removerSelecao}>
+            Apagar PV e trechos ligados
+          </button>
+        </div>
+      </aside>
+    )
+  }
+
+  const t = projeto.rede.trechos.find((x) => x.id === selecao.id)
+  if (!t) return null
+  const r = resultado.trechos.find((x) => x.trechoId === t.id)
+  const obs = resultado.observacoes.filter((o) => o.trechoId === t.id)
+  const nomeNo = (id: string) => projeto.rede.nos.find((n) => n.id === id)?.nome ?? id
+  const mat = projeto.materiais.find((m) => m.id === (t.materialId ?? projeto.parametros.materialPadraoId))
+
+  return (
+    <aside className="painel">
+      <h2>
+        Trecho {t.nome}
+        <button className="fechar" onClick={() => setSelecao(null)} aria-label="Fechar">
+          ×
+        </button>
+      </h2>
+      <p className="sub">
+        PV {nomeNo(t.noMontante)} → PV {nomeNo(t.noJusante)}
+      </p>
+      <Linha rotulo="Nome">
+        <CampoTexto valor={t.nome} aoMudar={(v) => atualizarTrecho(t.id, { nome: v })} />
+      </Linha>
+      <Linha rotulo="Material">
+        <select
+          value={t.materialId ?? ''}
+          onChange={(e) => atualizarTrecho(t.id, { materialId: e.target.value || undefined })}
+        >
+          <option value="">Padrão do projeto</option>
+          {projeto.materiais.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.nome}
+            </option>
+          ))}
+        </select>
+      </Linha>
+      <Linha rotulo="Extensão (m)">
+        <CampoNumero
+          valor={t.extensao ?? null}
+          anulavel
+          placeholder={r ? `${fmt(r.extensao, 2)} (do traçado)` : 'do traçado'}
+          aoMudar={(v) => atualizarTrecho(t.id, { extensao: v })}
+        />
+      </Linha>
+
+      <h3>Verificação (opcional)</h3>
+      <Linha rotulo="Diâmetro fixo (mm)">
+        <select
+          value={t.diametroFixo ?? ''}
+          onChange={(e) => atualizarTrecho(t.id, { diametroFixo: e.target.value ? Number(e.target.value) : null })}
+        >
+          <option value="">Dimensionar</option>
+          {mat?.diametros.map((d) => (
+            <option key={d} value={d}>
+              DN {d}
+            </option>
+          ))}
+        </select>
+      </Linha>
+      <Linha rotulo="Cota coletor montante fixa">
+        <CampoNumero valor={t.cotaMontanteFixa} anulavel casas={3} placeholder="calcular" aoMudar={(v) => atualizarTrecho(t.id, { cotaMontanteFixa: v })} />
+      </Linha>
+      <Linha rotulo="Cota coletor jusante fixa">
+        <CampoNumero valor={t.cotaJusanteFixa} anulavel casas={3} placeholder="calcular" aoMudar={(v) => atualizarTrecho(t.id, { cotaJusanteFixa: v })} />
+      </Linha>
+      <Linha rotulo="Recobrimento mínimo (m)">
+        <CampoNumero valor={t.recobrimentoMinimo} anulavel placeholder={`global: ${fmt(projeto.parametros.recobrimentoMinimo)}`} aoMudar={(v) => atualizarTrecho(t.id, { recobrimentoMinimo: v })} />
+      </Linha>
+      <Linha rotulo="Profundidade máxima (m)">
+        <CampoNumero valor={t.profundidadeMaxima} anulavel placeholder={`global: ${fmt(projeto.parametros.profundidadeMaxima)}`} aoMudar={(v) => atualizarTrecho(t.id, { profundidadeMaxima: v })} />
+      </Linha>
+
+      {r && (
+        <>
+          <h3>Resultado · coletor {r.coletor}</h3>
+          <div className="resumo">
+            <Valor rotulo="Diâmetro" v={`DN ${r.diametro}`} />
+            <Valor rotulo="Declividade" v={fmt(r.declividade, 5)} un="m/m" />
+            <Valor rotulo="Decl. terreno" v={fmt(r.declividadeTerreno, 5)} un="m/m" />
+            <Valor rotulo="Decl. mínima" v={fmt(r.declividadeMinima, 5)} un="m/m" />
+            <Valor rotulo="Cota coletor mont." v={fmt(r.cotaColetorMontante, 3)} un="m" />
+            <Valor rotulo="Cota coletor jus." v={fmt(r.cotaColetorJusante, 3)} un="m" />
+            <Valor rotulo="Profundidade mont." v={fmt(r.profundidadeMontante)} un="m" />
+            <Valor rotulo="Profundidade jus." v={fmt(r.profundidadeJusante)} un="m" />
+            <Valor rotulo="Vazão jus. início" v={fmt(r.vazaoJusanteInicio, 3)} un="l/s" />
+            <Valor rotulo="Vazão jus. fim" v={fmt(r.vazaoJusanteFim, 3)} un="l/s" />
+            <Valor rotulo="y/D fim" v={fmt(r.laminaFim)} />
+            <Valor rotulo="Velocidade fim" v={fmt(r.velocidadeFim)} un="m/s" />
+            <Valor rotulo="Vel. crítica" v={fmt(r.velocidadeCritica)} un="m/s" />
+            <Valor rotulo="Tensão trativa" v={fmt(r.tensaoTrativaInicio)} un="Pa" />
+            {r.degrauMontante > 0.001 && <Valor rotulo="Degrau no PV mont." v={fmt(r.degrauMontante)} un="m" />}
+          </div>
+        </>
+      )}
+      <Observacoes itens={obs.map((o) => o.mensagem)} />
+      <div className="acoes">
+        <button onClick={() => dividirTrecho(t.id)}>Dividir ao meio</button>
+        <button onClick={() => inverterTrecho(t.id)}>Inverter sentido</button>
+        <button className="perigo" onClick={removerSelecao}>
+          Apagar trecho
+        </button>
+      </div>
+    </aside>
+  )
+}
+
+function Observacoes({ itens }: { itens: string[] }) {
+  if (!itens.length) return null
+  return (
+    <ul className="obs">
+      {itens.map((m, i) => (
+        <li key={i}>{m}</li>
+      ))}
+    </ul>
+  )
+}

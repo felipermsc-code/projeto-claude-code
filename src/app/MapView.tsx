@@ -1,0 +1,407 @@
+import type * as GeoJSON from 'geojson'
+import maplibregl, { type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { useEffect, useRef, useState } from 'react'
+import { fmt, statusPorTrecho, useResultado } from './resultado'
+import { useProjeto } from './store'
+
+const COR_STATUS = {
+  ok: '#1d6fd8',
+  aviso: '#d98b00',
+  erro: '#d1342f',
+  pendente: '#7a8594',
+}
+
+type Fundo = 'mapa' | 'satelite'
+
+const ESTILO: maplibregl.StyleSpecification = {
+  version: 8,
+  glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+  sources: {
+    osm: {
+      type: 'raster',
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: '© OpenStreetMap',
+    },
+    satelite: {
+      type: 'raster',
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: 'Imagens © Esri',
+    },
+  },
+  layers: [
+    { id: 'fundo-osm', type: 'raster', source: 'osm' },
+    { id: 'fundo-satelite', type: 'raster', source: 'satelite', layout: { visibility: 'none' } },
+  ],
+}
+
+const VAZIO: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+
+function imagemSeta(): ImageData {
+  const s = 32
+  const c = document.createElement('canvas')
+  c.width = c.height = s
+  const g = c.getContext('2d')!
+  g.fillStyle = '#ffffff'
+  g.strokeStyle = '#1b2430'
+  g.lineWidth = 2
+  g.beginPath()
+  g.moveTo(8, 7)
+  g.lineTo(26, 16)
+  g.lineTo(8, 25)
+  g.closePath()
+  g.fill()
+  g.stroke()
+  return g.getImageData(0, 0, s, s)
+}
+
+export default function MapView() {
+  const div = useRef<HTMLDivElement>(null)
+  const mapa = useRef<maplibregl.Map | null>(null)
+  const [pronto, setPronto] = useState(false)
+  const [fundo, setFundo] = useState<Fundo>('mapa')
+  const [busca, setBusca] = useState('')
+  const [buscando, setBuscando] = useState(false)
+
+  const rede = useProjeto((s) => s.projeto.rede)
+  const selecao = useProjeto((s) => s.selecao)
+  const ferramenta = useProjeto((s) => s.ferramenta)
+  const tracandoDe = useProjeto((s) => s.tracandoDe)
+  const resultado = useResultado()
+  const carga = useProjeto((s) => s.carga)
+
+  // ------------------------------------------------------------ criação
+  useEffect(() => {
+    const nos = useProjeto.getState().projeto.rede.nos.filter((n) => n.lon != null)
+    const m = new maplibregl.Map({
+      container: div.current!,
+      style: ESTILO,
+      center: [-50, -15],
+      zoom: 3.5,
+      doubleClickZoom: false,
+      attributionControl: { compact: true },
+    })
+    mapa.current = m
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+    m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left')
+    if (nos.length) {
+      const b = new maplibregl.LngLatBounds()
+      nos.forEach((n) => b.extend([n.lon!, n.lat!]))
+      m.fitBounds(b, { padding: 80, maxZoom: 18, duration: 0 })
+    }
+
+    m.on('load', () => {
+      m.addImage('seta', imagemSeta(), { pixelRatio: 2 })
+      m.addSource('trechos', { type: 'geojson', data: VAZIO })
+      m.addSource('nos', { type: 'geojson', data: VAZIO })
+      m.addSource('guia', { type: 'geojson', data: VAZIO })
+
+      m.addLayer({
+        id: 'trechos-selecao',
+        type: 'line',
+        source: 'trechos',
+        filter: ['==', ['get', 'selecionado'], true],
+        paint: { 'line-color': '#ffd84d', 'line-width': 11, 'line-opacity': 0.9 },
+        layout: { 'line-cap': 'round' },
+      })
+      m.addLayer({
+        id: 'trechos-linha',
+        type: 'line',
+        source: 'trechos',
+        paint: { 'line-color': ['get', 'cor'], 'line-width': 4 },
+        layout: { 'line-cap': 'round' },
+      })
+      m.addLayer({
+        id: 'trechos-toque',
+        type: 'line',
+        source: 'trechos',
+        paint: { 'line-color': '#000', 'line-width': 16, 'line-opacity': 0 },
+      })
+      m.addLayer({
+        id: 'trechos-seta',
+        type: 'symbol',
+        source: 'trechos',
+        layout: {
+          'symbol-placement': 'line-center',
+          'icon-image': 'seta',
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      })
+      m.addLayer({
+        id: 'trechos-rotulo',
+        type: 'symbol',
+        source: 'trechos',
+        minzoom: 15,
+        layout: {
+          'symbol-placement': 'line-center',
+          'text-field': ['get', 'rotulo'],
+          'text-font': ['Open Sans Semibold'],
+          'text-size': 11,
+          'text-offset': [0, -1.1],
+          'text-allow-overlap': false,
+        },
+        paint: { 'text-color': '#13202f', 'text-halo-color': '#fff', 'text-halo-width': 1.6 },
+      })
+      m.addLayer({
+        id: 'guia',
+        type: 'line',
+        source: 'guia',
+        paint: { 'line-color': '#1d6fd8', 'line-width': 2, 'line-dasharray': [2, 2] },
+      })
+      m.addLayer({
+        id: 'nos-circulo',
+        type: 'circle',
+        source: 'nos',
+        paint: {
+          'circle-radius': ['case', ['get', 'selecionado'], 8, 6],
+          'circle-color': ['case', ['get', 'tracando'], '#1d6fd8', '#ffffff'],
+          'circle-stroke-color': ['case', ['get', 'semCota'], '#d1342f', ['get', 'selecionado'], '#e0a800', '#13202f'],
+          'circle-stroke-width': ['case', ['get', 'semCota'], 3, 2],
+        },
+      })
+      m.addLayer({
+        id: 'nos-rotulo',
+        type: 'symbol',
+        source: 'nos',
+        minzoom: 15,
+        layout: {
+          'text-field': ['get', 'rotulo'],
+          'text-font': ['Open Sans Semibold'],
+          'text-size': 11,
+          'text-anchor': 'left',
+          'text-offset': [0.9, 0],
+          'text-justify': 'left',
+        },
+        paint: { 'text-color': '#7a1d6f', 'text-halo-color': '#fff', 'text-halo-width': 1.6 },
+      })
+      setPronto(true)
+    })
+
+    // ---------------------------------------------------------- eventos
+    const noSob = (e: MapMouseEvent): string | undefined => {
+      const p = e.point
+      const f = m.queryRenderedFeatures(
+        [
+          [p.x - 8, p.y - 8],
+          [p.x + 8, p.y + 8],
+        ],
+        { layers: ['nos-circulo'] },
+      )
+      return f[0]?.properties?.id as string | undefined
+    }
+    const trechoSob = (e: MapMouseEvent): string | undefined => {
+      const f = m.queryRenderedFeatures(e.point, { layers: ['trechos-toque'] })
+      return f[0]?.properties?.id as string | undefined
+    }
+
+    m.on('click', (e) => {
+      const st = useProjeto.getState()
+      if (!m.getLayer('nos-circulo')) return
+      const no = noSob(e)
+      if (st.ferramenta === 'tracar') {
+        st.cliqueTracado(e.lngLat.lng, e.lngLat.lat, no)
+        return
+      }
+      if (no) st.setSelecao({ tipo: 'no', id: no })
+      else {
+        const t = trechoSob(e)
+        st.setSelecao(t ? { tipo: 'trecho', id: t } : null)
+      }
+    })
+    m.on('contextmenu', () => useProjeto.getState().pararTracado())
+    m.on('dblclick', () => useProjeto.getState().pararTracado())
+
+    let arrastando: string | null = null
+    m.on('mousedown', (e) => {
+      const st = useProjeto.getState()
+      if (st.ferramenta !== 'selecionar' || !m.getLayer('nos-circulo')) return
+      const no = noSob(e)
+      if (!no) return
+      e.preventDefault()
+      arrastando = no
+      st.marcarHistorico()
+      st.setSelecao({ tipo: 'no', id: no })
+      m.getCanvas().style.cursor = 'grabbing'
+    })
+    m.on('mousemove', (e) => {
+      const st = useProjeto.getState()
+      if (arrastando) {
+        st.moverNo(arrastando, e.lngLat.lng, e.lngLat.lat)
+        return
+      }
+      if (!m.getLayer('nos-circulo')) return
+      const guia = m.getSource('guia') as GeoJSONSource | undefined
+      const origem = st.tracandoDe && st.projeto.rede.nos.find((n) => n.id === st.tracandoDe)
+      if (guia) {
+        guia.setData(
+          origem && origem.lon != null
+            ? {
+                type: 'Feature',
+                properties: {},
+                geometry: { type: 'LineString', coordinates: [[origem.lon, origem.lat!], [e.lngLat.lng, e.lngLat.lat]] },
+              }
+            : VAZIO,
+        )
+      }
+      const sobre = noSob(e) || (st.ferramenta === 'selecionar' && trechoSob(e))
+      m.getCanvas().style.cursor = sobre ? 'pointer' : st.ferramenta === 'tracar' ? 'crosshair' : ''
+    })
+    m.on('mouseup', () => {
+      if (arrastando) {
+        arrastando = null
+        m.getCanvas().style.cursor = ''
+      }
+    })
+
+    return () => {
+      m.remove()
+      mapa.current = null
+    }
+  }, [])
+
+  // ------------------------------------------------------- dados → mapa
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || !pronto) return
+    const nos = new Map(rede.nos.map((n) => [n.id, n]))
+    const status = statusPorTrecho(resultado)
+    const resT = new Map(resultado.trechos.map((t) => [t.trechoId, t]))
+    const resN = new Map(resultado.nos.map((n) => [n.noId, n]))
+
+    const trechos: GeoJSON.Feature[] = []
+    for (const t of rede.trechos) {
+      const a = nos.get(t.noMontante)
+      const b = nos.get(t.noJusante)
+      if (a?.lon == null || b?.lon == null) continue
+      const r = resT.get(t.id)
+      const st = status.get(t.id) ?? 'pendente'
+      trechos.push({
+        type: 'Feature',
+        properties: {
+          id: t.id,
+          cor: COR_STATUS[st],
+          selecionado: selecao?.tipo === 'trecho' && selecao.id === t.id,
+          rotulo: r
+            ? `${t.nome}  DN${r.diametro}  ${fmt(r.extensao, 1)} m  ${fmt(r.declividade, 4)}`
+            : t.nome,
+        },
+        geometry: { type: 'LineString', coordinates: [[a.lon, a.lat!], [b.lon, b.lat!]] },
+      })
+    }
+    const pontos: GeoJSON.Feature[] = rede.nos
+      .filter((n) => n.lon != null)
+      .map((n) => {
+        const r = resN.get(n.id)
+        return {
+          type: 'Feature',
+          properties: {
+            id: n.id,
+            selecionado: selecao?.tipo === 'no' && selecao.id === n.id,
+            tracando: tracandoDe === n.id,
+            semCota: n.cotaTerreno == null,
+            rotulo:
+              n.cotaTerreno == null
+                ? `${n.nome}\nsem cota`
+                : r
+                  ? `${n.nome} ${r.tipoSugerido}\nCT ${fmt(n.cotaTerreno, 3)}\nCF ${fmt(r.cotaFundo, 3)}`
+                  : `${n.nome}\nCT ${fmt(n.cotaTerreno, 3)}`,
+          },
+          geometry: { type: 'Point', coordinates: [n.lon!, n.lat!] },
+        }
+      })
+    ;(m.getSource('trechos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: trechos })
+    ;(m.getSource('nos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: pontos })
+    if (!tracandoDe) (m.getSource('guia') as GeoJSONSource).setData(VAZIO)
+  }, [pronto, rede, resultado, selecao, tracandoDe])
+
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || !pronto) return
+    m.setLayoutProperty('fundo-osm', 'visibility', fundo === 'mapa' ? 'visible' : 'none')
+    m.setLayoutProperty('fundo-satelite', 'visibility', fundo === 'satelite' ? 'visible' : 'none')
+  }, [fundo, pronto])
+
+  useEffect(() => {
+    if (carga) enquadrar()
+  }, [carga])
+
+  useEffect(() => {
+    const c = mapa.current?.getCanvas()
+    if (c) c.style.cursor = ferramenta === 'tracar' ? 'crosshair' : ''
+  }, [ferramenta])
+
+  async function buscar(e: React.FormEvent) {
+    e.preventDefault()
+    if (!busca.trim()) return
+    setBuscando(true)
+    try {
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(busca)}`,
+      )
+      const [lugar] = await r.json()
+      if (lugar) {
+        const [s, n, o, l] = lugar.boundingbox.map(Number)
+        mapa.current?.fitBounds(
+          [
+            [o, s],
+            [l, n],
+          ],
+          { padding: 20, maxZoom: 17 },
+        )
+      } else useProjeto.getState().setMensagem('Local não encontrado.')
+    } catch {
+      useProjeto.getState().setMensagem('Não foi possível buscar o local (sem conexão?).')
+    } finally {
+      setBuscando(false)
+    }
+  }
+
+  function enquadrar() {
+    const nos = useProjeto.getState().projeto.rede.nos.filter((n) => n.lon != null)
+    if (!nos.length || !mapa.current) return
+    const b = new maplibregl.LngLatBounds()
+    nos.forEach((n) => b.extend([n.lon!, n.lat!]))
+    mapa.current.fitBounds(b, { padding: 80, maxZoom: 18 })
+  }
+
+  return (
+    <div className="mapa-wrap">
+      <div ref={div} className="mapa" />
+      <div className="mapa-controles">
+        <form onSubmit={buscar} className="busca">
+          <input
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Ir para cidade, bairro ou rua…"
+            aria-label="Buscar local"
+          />
+          <button disabled={buscando}>{buscando ? '…' : 'Ir'}</button>
+        </form>
+        <div className="segmentado">
+          <button className={fundo === 'mapa' ? 'ativo' : ''} onClick={() => setFundo('mapa')}>
+            Mapa
+          </button>
+          <button className={fundo === 'satelite' ? 'ativo' : ''} onClick={() => setFundo('satelite')}>
+            Satélite
+          </button>
+        </div>
+        <button className="btn-sec" onClick={enquadrar} title="Ajustar a rede à tela">
+          Ver rede inteira
+        </button>
+      </div>
+      {ferramenta === 'tracar' && (
+        <div className="dica">
+          {tracandoDe
+            ? 'Clique para criar o próximo PV · clique num PV existente para ligar (confluência) · botão direito ou Esc encerra o coletor'
+            : 'Clique no mapa para iniciar um coletor (de montante para jusante) · clique no último PV de um coletor para continuá-lo'}
+        </div>
+      )}
+    </div>
+  )
+}

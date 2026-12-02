@@ -1,122 +1,182 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useRef, useState } from 'react'
+import DialogoParametros from './app/DialogoParametros'
+import MapView from './app/MapView'
+import PainelPropriedades from './app/PainelPropriedades'
+import { PlanilhaNos, PlanilhaObservacoes, PlanilhaResultados, PlanilhaTrechos } from './app/Planilhas'
+import { projetoExemplo } from './app/exemplo'
+import { nomeFuso } from './app/geo'
+import { useResultado } from './app/resultado'
+import { useProjeto, type Aba } from './app/store'
 
-function App() {
-  const [count, setCount] = useState(0)
+const ABAS: [Aba, string][] = [
+  ['mapa', 'Traçado'],
+  ['nos', 'Nós'],
+  ['trechos', 'Trechos'],
+  ['resultados', 'Resultados'],
+  ['observacoes', 'Observações'],
+]
 
+function Status() {
+  const r = useResultado()
+  const semCota = useProjeto((s) => s.projeto.rede.nos.filter((n) => n.cotaTerreno == null).length)
+  const setAba = useProjeto((s) => s.setAba)
+  const erros = r.observacoes.filter((o) => o.nivel === 'erro').length
+  const avisos = r.observacoes.length - erros
+  const vazio = !r.trechos.length && !r.observacoes.length
+  const classe = vazio ? 'neutro' : erros ? 'erro' : avisos ? 'aviso' : 'ok'
+  const texto = vazio
+    ? 'Sem rede'
+    : erros
+      ? `${erros} erro${erros > 1 ? 's' : ''}${avisos ? ` · ${avisos} aviso${avisos > 1 ? 's' : ''}` : ''}`
+      : avisos
+        ? `${avisos} aviso${avisos > 1 ? 's' : ''}`
+        : 'Dimensionamento OK'
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <button className={`status ${classe}`} onClick={() => setAba('observacoes')} title="Ver observações">
+      <span className="luz" />
+      {texto}
+      {semCota > 0 && <span className="pendencia">{semCota} PV sem cota</span>}
+    </button>
   )
 }
 
-export default App
+export default function App() {
+  const projeto = useProjeto((s) => s.projeto)
+  const { aba, ferramenta, mensagem, passado, futuro, selecao } = useProjeto()
+  const { setAba, setFerramenta, setMensagem, desfazer, refazer, novo, carregar, alterar, removerSelecao, pararTracado } = useProjeto()
+  const [parametros, setParametros] = useState(false)
+  const arquivo = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement
+      const editando = alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA'
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !editando) {
+        e.preventDefault()
+        if (e.shiftKey) refazer()
+        else desfazer()
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !editando) {
+        e.preventDefault()
+        refazer()
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        salvar()
+      } else if (editando) return
+      else if (e.key === 'Escape') pararTracado()
+      else if (e.key === 'Delete' || e.key === 'Backspace') removerSelecao()
+      else if (e.key.toLowerCase() === 't') setFerramenta('tracar')
+      else if (e.key.toLowerCase() === 's') setFerramenta('selecionar')
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  })
+
+  useEffect(() => {
+    if (!mensagem) return
+    const t = setTimeout(() => setMensagem(null), 5000)
+    return () => clearTimeout(t)
+  }, [mensagem, setMensagem])
+
+  function salvar() {
+    const p = useProjeto.getState().projeto
+    const blob = new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `${p.nome || 'projeto'}.esgoto.json`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  async function abrir(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    try {
+      carregar(JSON.parse(await f.text()))
+      setAba('mapa')
+    } catch {
+      setMensagem('Arquivo inválido: não é um projeto salvo por este programa.')
+    }
+  }
+
+  return (
+    <div className="app">
+      <header className="topo">
+        <div className="marca">
+          <span className="logo">⌁</span>
+          <input
+            className="nome-projeto"
+            value={projeto.nome}
+            onChange={(e) => alterar((p) => ({ ...p, nome: e.target.value }))}
+            aria-label="Nome do projeto"
+          />
+        </div>
+        <div className="grupo">
+          <button onClick={() => confirm('Começar um projeto novo? O atual será descartado se não tiver sido salvo em arquivo.') && novo()}>Novo</button>
+          <button onClick={() => arquivo.current?.click()}>Abrir</button>
+          <button onClick={salvar} title="Ctrl+S">
+            Salvar
+          </button>
+          <button
+            onClick={() => (!projeto.rede.nos.length || confirm('Abrir o projeto de exemplo no lugar do atual?')) && (carregar(projetoExemplo()), setAba('mapa'))}
+            title="Abre uma rede pronta para conhecer o programa"
+          >
+            Exemplo
+          </button>
+          <input ref={arquivo} type="file" accept=".json" hidden onChange={abrir} />
+        </div>
+        <div className="grupo">
+          <button onClick={desfazer} disabled={!passado.length} title="Desfazer (Ctrl+Z)">
+            ↶ Desfazer
+          </button>
+          <button onClick={refazer} disabled={!futuro.length} title="Refazer (Ctrl+Y)">
+            ↷ Refazer
+          </button>
+        </div>
+        <div className="grupo segmentado">
+          <button className={ferramenta === 'tracar' ? 'ativo' : ''} onClick={() => setFerramenta('tracar')} title="Traçar rede (T)">
+            ✎ Traçar
+          </button>
+          <button className={ferramenta === 'selecionar' ? 'ativo' : ''} onClick={() => setFerramenta('selecionar')} title="Selecionar e mover (S)">
+            ➚ Selecionar
+          </button>
+        </div>
+        <button className="primario" onClick={() => setParametros(true)}>
+          Parâmetros de cálculo
+        </button>
+        <div className="espaco" />
+        <Status />
+      </header>
+
+      <nav className="abas">
+        {ABAS.map(([k, t]) => (
+          <button key={k} className={aba === k ? 'ativo' : ''} onClick={() => setAba(k)}>
+            {t}
+          </button>
+        ))}
+        <span className="espaco" />
+        {projeto.fuso && <span className="fuso">{nomeFuso(projeto.fuso)}</span>}
+      </nav>
+
+      <main className="corpo">
+        <section className="area">
+          <div className={aba === 'mapa' ? 'visivel' : 'oculto'}>
+            <MapView />
+          </div>
+          {aba === 'nos' && <PlanilhaNos />}
+          {aba === 'trechos' && <PlanilhaTrechos />}
+          {aba === 'resultados' && <PlanilhaResultados />}
+          {aba === 'observacoes' && <PlanilhaObservacoes />}
+        </section>
+        {(aba === 'mapa' || selecao) && <PainelPropriedades />}
+      </main>
+
+      {mensagem && (
+        <div className="toast" role="status" onClick={() => setMensagem(null)}>
+          {mensagem}
+        </div>
+      )}
+      {parametros && <DialogoParametros aoFechar={() => setParametros(false)} />}
+    </div>
+  )
+}

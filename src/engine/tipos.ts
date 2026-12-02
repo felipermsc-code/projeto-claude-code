@@ -6,6 +6,9 @@ export interface No {
   nome: string
   x: number
   y: number
+  /** posição geográfica (graus, WGS84/SIRGAS 2000), quando traçado sobre mapa */
+  lon?: number
+  lat?: number
   /** cota do terreno (m); null = ainda não definida */
   cotaTerreno: number | null
   /** vazão pontual concentrada no nó, início de plano (l/s) */

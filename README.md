@@ -1,32 +1,48 @@
-# React + TypeScript + Vite
+# Rede de Esgoto
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Aplicação web para projeto de redes coletoras de esgoto sanitário, com
+dimensionamento hidráulico conforme a **NBR 9649** e a **NBR 14486**.
+Inspirada nas funções de programas de projeto de esgoto descontinuados,
+reescrita do zero para rodar no navegador.
 
-Currently, two official plugins are available:
+## O que já faz
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Traçado sobre mapa** (OpenStreetMap ou satélite), em coordenadas
+  SIRGAS 2000 / UTM, com busca de endereço.
+- **Edição** de PVs e trechos pelo painel lateral ou por planilhas
+  (cole colunas direto do Excel), com desfazer/refazer.
+- **Dimensionamento automático e instantâneo** a cada alteração:
+  - vazões de início e fim de plano (K1, K2, retorno, infiltração, vazões pontuais);
+  - Manning ou fórmula universal (Colebrook-White), com ajuste opcional de
+    rugosidade pela velocidade;
+  - declividade mínima pela tensão trativa, máxima pela velocidade;
+  - lâmina máxima 0,75 (0,50 acima da velocidade crítica);
+  - recobrimento mínimo, concordância pela geratriz superior, degraus e tubos de queda;
+  - verificação de redes existentes (diâmetro e cotas fixados).
+- **Planilhas** de nós, trechos, resultados e observações; exportação para Excel (CSV).
+- Projeto salvo automaticamente no navegador e em arquivo (`.esgoto.json`).
 
-## React Compiler
+## Como usar
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Traçar (T):** clique no mapa no ponto mais alto do coletor e vá clicando
+  para jusante. Botão direito ou `Esc` encerra o coletor. Clicar num PV
+  existente liga o coletor a ele (confluência). Clicar no último PV de um
+  coletor continua o traçado.
+- **Selecionar (S):** clique num PV ou trecho para editar; arraste PVs para movê-los.
+  `Delete` apaga o elemento selecionado.
+- Informe as **cotas do terreno** de todos os PVs (painel ou planilha Nós).
+- Ajuste os **parâmetros de cálculo**; o indicador no canto superior direito
+  mostra se há erros ou avisos.
+- Use **Exemplo** para abrir uma rede pronta.
 
-## Expanding the Oxlint configuration
+## Desenvolvimento
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev      # servidor local
+npm test         # testes do motor de cálculo
+npm run build    # gera a versão de produção em dist/
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+O motor de cálculo fica em `src/engine/` (sem dependências de interface);
+a interface em `src/app/`.
