@@ -20,6 +20,8 @@ export interface PrecoTubo {
   assentamento: number
   /** largura mínima de vala (m): usada quando maior que a da tabela */
   larguraMinima?: number | null
+  codigoFornecimento?: string | null
+  codigoAssentamento?: string | null
 }
 
 export interface TipoPV {
@@ -27,6 +29,7 @@ export interface TipoPV {
   descricao: string
   /** R$ por metro de profundidade */
   custoPorMetro: number
+  codigo?: string | null
 }
 
 export interface Pavimento {
@@ -36,6 +39,8 @@ export interface Pavimento {
   retirada: number
   /** R$/m² */
   recomposicao: number
+  codigoRetirada?: string | null
+  codigoRecomposicao?: string | null
 }
 
 export interface Escoramento {
@@ -47,6 +52,7 @@ export interface Escoramento {
   profMax: number
   /** R$/m² de parede de vala */
   custo: number
+  codigo?: string | null
 }
 
 export interface BancoCustos {
@@ -69,6 +75,11 @@ export interface BancoCustos {
   criterioVala: 'manual' | 'corsan'
   soloPadrao: TipoSolo
   criterioBotaFora: CriterioBotaFora
+  /** códigos SINAPI da escavação por faixa e do reaterro */
+  codigosEscavacao?: (string | null)[]
+  codigoReaterro?: string | null
+  /** referência da última importação SINAPI (arquivo, UF, data) */
+  referenciaSinapi?: string
 }
 
 /** Fator de empolamento aplicado ao reaterro compactado. */

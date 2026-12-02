@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import {
   BANCO_PADRAO,
   FAIXAS_ESCAVACAO,
@@ -13,7 +13,8 @@ import {
   type TipoPV,
 } from '../engine'
 import { baixarArquivo } from './arquivo'
-import { CampoNumero } from './campos'
+import { CampoNumero, CampoTexto as CampoTextoSimples } from './campos'
+import DialogoSinapi from './DialogoSinapi'
 import { useProjeto } from './store'
 import TabelaEditavel from './TabelaEditavel'
 
@@ -48,6 +49,7 @@ export default function BancoCustosView() {
   const alterar = useProjeto((s) => s.alterar)
   const setMensagem = useProjeto((s) => s.setMensagem)
   const arquivo = useRef<HTMLInputElement>(null)
+  const [sinapi, setSinapi] = useState(false)
   const set = <K extends keyof BancoCustos>(k: K, v: BancoCustos[K]) => atualizarBanco((b) => ({ ...b, [k]: v }))
   const nomeMat = (id: string) => materiais.find((m) => m.id === id)?.nome ?? id
 
@@ -72,10 +74,18 @@ export default function BancoCustosView() {
   return (
     <div className="tabela-wrap banco">
       <div className="aviso-faixa">
+        {banco.referenciaSinapi && (
+          <>
+            Preços com código atualizados pelo SINAPI: <b>{banco.referenciaSinapi}</b>.{' '}
+          </>
+        )}
         Os preços iniciais são <b>apenas ilustrativos</b>. Substitua-os pelos da sua tabela de referência (por exemplo, SINAPI) — dá para colar
         colunas inteiras do Excel. Exporte o banco para reutilizá-lo em outros projetos.
       </div>
       <div className="barra-tabela">
+        <button className="primario" onClick={() => setSinapi(true)}>
+          Preços SINAPI por código…
+        </button>
         <button onClick={exportar}>Exportar banco</button>
         <button onClick={() => arquivo.current?.click()}>Importar banco</button>
         <input ref={arquivo} type="file" accept=".json" hidden onChange={importar} />
@@ -92,6 +102,19 @@ export default function BancoCustosView() {
       <section>
         <h3>Gerais</h3>
         <div className="grade-campos">
+          {FAIXAS_ESCAVACAO.map((f, i) => (
+            <label className="linha" key={`c${f}`}>
+              <span>Cód. SINAPI escavação {f}</span>
+              <CampoTextoSimples
+                valor={banco.codigosEscavacao?.[i] ?? ''}
+                aoMudar={(v) => set('codigosEscavacao', [0, 1, 2, 3].map((j) => (j === i ? v || null : (banco.codigosEscavacao?.[j] ?? null))))}
+              />
+            </label>
+          ))}
+          <label className="linha">
+            <span>Cód. SINAPI reaterro</span>
+            <CampoTextoSimples valor={banco.codigoReaterro ?? ''} aoMudar={(v) => set('codigoReaterro', v || null)} />
+          </label>
           {FAIXAS_ESCAVACAO.map((f, i) => (
             <label className="linha" key={f}>
               <span>Escavação {f} (R$/m³)</span>
@@ -191,7 +214,9 @@ export default function BancoCustosView() {
           colunas={[
             { titulo: 'Material', tipo: 'fixo', get: (t) => nomeMat(t.materialId) },
             { titulo: 'DN (mm)', tipo: 'fixo', get: (t) => String(t.diametro) },
+            { titulo: 'Cód. SINAPI forn.', tipo: 'texto', get: (t) => t.codigoFornecimento ?? '', set: (t, v) => ({ ...t, codigoFornecimento: v.trim() || null }) },
             { titulo: 'Fornecimento (R$/m)', tipo: 'numero', casas: 2, get: (t) => t.fornecimento, set: (t, v) => ({ ...t, fornecimento: v }) },
+            { titulo: 'Cód. SINAPI assent.', tipo: 'texto', get: (t) => t.codigoAssentamento ?? '', set: (t, v) => ({ ...t, codigoAssentamento: v.trim() || null }) },
             { titulo: 'Assentamento (R$/m)', tipo: 'numero', casas: 2, get: (t) => t.assentamento, set: (t, v) => ({ ...t, assentamento: v }) },
             { titulo: 'Largura mín. de vala (m)', tipo: 'numero', casas: 2, get: (t) => t.larguraMinima ?? null, set: (t, v) => ({ ...t, larguraMinima: v || null }) },
           ]}
@@ -208,6 +233,7 @@ export default function BancoCustosView() {
           colunas={[
             { titulo: 'Sigla', tipo: 'texto', get: (p) => p.sigla, set: (p, v) => ({ ...p, sigla: v.toUpperCase() }) },
             { titulo: 'Descrição', tipo: 'texto', largura: 240, get: (p) => p.descricao, set: (p, v) => ({ ...p, descricao: v }) },
+            { titulo: 'Cód. SINAPI', tipo: 'texto', get: (x) => x.codigo ?? '', set: (x, v) => ({ ...x, codigo: v.trim() || null }) },
             { titulo: 'Custo (R$ por m de profundidade)', tipo: 'numero', casas: 2, get: (p) => p.custoPorMetro, set: (p, v) => ({ ...p, custoPorMetro: v }) },
           ]}
         />
@@ -225,7 +251,9 @@ export default function BancoCustosView() {
           aoRemover={banco.pavimentos.length > 1 ? (i) => set('pavimentos', banco.pavimentos.filter((_, j) => j !== i)) : undefined}
           colunas={[
             { titulo: 'Pavimento', tipo: 'texto', largura: 220, get: (p) => p.nome, set: (p, v) => ({ ...p, nome: v }) },
+            { titulo: 'Cód. SINAPI retirada', tipo: 'texto', get: (p) => p.codigoRetirada ?? '', set: (p, v) => ({ ...p, codigoRetirada: v.trim() || null }) },
             { titulo: 'Retirada (R$/m²)', tipo: 'numero', casas: 2, get: (p) => p.retirada, set: (p, v) => ({ ...p, retirada: v }) },
+            { titulo: 'Cód. SINAPI recomp.', tipo: 'texto', get: (p) => p.codigoRecomposicao ?? '', set: (p, v) => ({ ...p, codigoRecomposicao: v.trim() || null }) },
             { titulo: 'Recomposição (R$/m²)', tipo: 'numero', casas: 2, get: (p) => p.recomposicao, set: (p, v) => ({ ...p, recomposicao: v }) },
           ]}
         />
@@ -247,6 +275,7 @@ export default function BancoCustosView() {
             { titulo: 'Coluna da tabela de vala', tipo: 'select', opcoes: CLASSES, get: (e) => e.classe, set: (e, v) => ({ ...e, classe: v as ClasseEscoramento }) },
             { titulo: 'Prof. mínima (m)', tipo: 'numero', get: (e) => e.profMin, set: (e, v) => ({ ...e, profMin: v }) },
             { titulo: 'Prof. máxima (m)', tipo: 'numero', get: (e) => e.profMax, set: (e, v) => ({ ...e, profMax: v }) },
+            { titulo: 'Cód. SINAPI', tipo: 'texto', get: (x) => x.codigo ?? '', set: (x, v) => ({ ...x, codigo: v.trim() || null }) },
             { titulo: 'Custo (R$/m² de parede)', tipo: 'numero', casas: 2, get: (e) => e.custo, set: (e, v) => ({ ...e, custo: v }) },
           ]}
         />
@@ -257,6 +286,7 @@ export default function BancoCustosView() {
           + Escoramento
         </button>
       </section>
+      {sinapi && <DialogoSinapi aoFechar={() => setSinapi(false)} />}
     </div>
   )
 }
