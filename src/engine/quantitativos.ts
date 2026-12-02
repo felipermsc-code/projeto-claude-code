@@ -4,7 +4,7 @@
  * Vala prismática de largura constante por trecho e profundidade variando
  * linearmente entre os PVs (profundidade do coletor + berço).
  */
-import { escoramentoCorsan, larguraCorsan, type CriterioBotaFora, type TipoSolo } from './escavacao'
+import { valaPorCriterio, type CriterioBotaFora, type TipoSolo } from './escavacao'
 import type { Material, Rede, ResultadoCalculo } from './tipos'
 
 export type TabelaVala = 'pvc' | 'concreto' | 'ceramico'
@@ -39,6 +39,8 @@ export interface Pavimento {
   retirada: number
   /** R$/m² */
   recomposicao: number
+  /** pavimento de passeio (NBR 17015: remoção com 0,10 m por lado em vez de 0,15 m) */
+  passeio?: boolean
   codigoRetirada?: string | null
   codigoRecomposicao?: string | null
 }
@@ -71,8 +73,8 @@ export interface BancoCustos {
   /** escoramento usado quando o automático está desligado */
   escoramentoPadraoId: string
   aterroCompactadoPadrao: boolean
-  /** larguras de vala: tabelas do manual (material × escoramento) ou tabela de solos da CORSAN */
-  criterioVala: 'manual' | 'corsan'
+  /** larguras de vala: NBR 17015 (Tabela B.1), tabela de solos da CORSAN ou tabelas por material */
+  criterioVala: 'nbr17015' | 'corsan' | 'manual'
   soloPadrao: TipoSolo
   criterioBotaFora: CriterioBotaFora
   /** códigos SINAPI da escavação por faixa e do reaterro */
@@ -249,22 +251,23 @@ export function orcar(
     const h0 = r.profundidadeValaMontante
     const h1 = r.profundidadeValaJusante
     const hMed = (h0 + h1) / 2
-    const corsan = banco.criterioVala === 'corsan'
     const hMax = Math.max(h0, h1)
-    const escCorsan = corsan ? escoramentoCorsan(hMax, t.tipoSolo ?? banco.soloPadrao) : null
+    const p = (t.pavimentoId && pav.get(t.pavimentoId)) || pav.get(banco.pavimentoPadraoId) || banco.pavimentos[0]
+    const larg =
+      banco.criterioVala === 'manual'
+        ? null
+        : valaPorCriterio(banco.criterioVala, r.diametro, hMax, t.tipoSolo ?? banco.soloPadrao, !!p?.passeio)
     const e =
       (t.escoramentoId && esc.get(t.escoramentoId)) ||
       (banco.escoramentoAutomatico
-        ? escCorsan
-          ? esc.get(escCorsan)
+        ? larg
+          ? esc.get(larg.escoramento)
           : escoramentoAutomatico(banco, hMax)
         : esc.get(banco.escoramentoPadraoId)) ||
       banco.escoramentos[0]
-    if (escCorsan && banco.escoramentoAutomatico && !t.escoramentoId && !esc.get(escCorsan))
-      avisos.push(`Escoramento "${escCorsan}" da tabela CORSAN não está no banco de custos (sem custo)`)
-    const p = (t.pavimentoId && pav.get(t.pavimentoId)) || pav.get(banco.pavimentoPadraoId) || banco.pavimentos[0]
+    if (larg && banco.escoramentoAutomatico && !t.escoramentoId && !esc.get(larg.escoramento))
+      avisos.push(`Escoramento "${larg.escoramento}" não está no banco de custos (sem custo)`)
     const pt = precoTubo(r.materialId, r.diametro)
-    const larg = escCorsan ? larguraCorsan(r.diametro, hMax, escCorsan) : null
     const B = larg
       ? larg.vala
       : Math.max(larguraVala(tabelaDoMaterial(mats.get(r.materialId)), r.diametro, hMed, e?.classe ?? 'sem'), pt?.larguraMinima ?? 0)

@@ -88,8 +88,8 @@ export const BANCO_PADRAO: BancoCustos = {
     { id: 'paralelepipedo', nome: 'Paralelepípedo', retirada: 15, recomposicao: 60 },
     { id: 'bloquete', nome: 'Bloco intertravado', retirada: 12, recomposicao: 55 },
     { id: 'concreto', nome: 'Concreto', retirada: 35, recomposicao: 140 },
-    { id: 'cimentado', nome: 'Calçada cimentada', retirada: 20, recomposicao: 70 },
-    { id: 'gramado', nome: 'Gramado', retirada: 0, recomposicao: 15 },
+    { id: 'cimentado', nome: 'Calçada cimentada', retirada: 20, recomposicao: 70, passeio: true },
+    { id: 'gramado', nome: 'Gramado', retirada: 0, recomposicao: 15, passeio: true },
     { id: 'sem', nome: 'Sem revestimento', retirada: 0, recomposicao: 0 },
   ],
   escoramentos: [
@@ -111,7 +111,7 @@ export const BANCO_PADRAO: BancoCustos = {
   escoramentoAutomatico: true,
   escoramentoPadraoId: 'sem',
   aterroCompactadoPadrao: false,
-  criterioVala: 'manual',
+  criterioVala: 'nbr17015',
   soloPadrao: 'argila',
-  criterioBotaFora: 'nr18',
+  criterioBotaFora: 'nbr17015',
 }

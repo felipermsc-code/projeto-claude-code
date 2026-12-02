@@ -49,13 +49,17 @@ export default function Escavacao() {
             value={banco.criterioBotaFora}
             onChange={(e) => atualizarBanco((b) => ({ ...b, criterioBotaFora: e.target.value as CriterioBotaFora }))}
           >
-            <option value="nr18">NR-18: mais de h/2 da borda</option>
-            <option value="corsan">CORSAN: no mínimo h da borda</option>
+            <option value="nbr17015">NBR 17015 / NR-18: h/2, mínimo 1,00 m</option>
+            <option value="corsan">CORSAN: h, mínimo 1,00 m</option>
           </select>
         </label>
         <label className="linha">
           <span>Larguras no orçamento</span>
-          <select value={banco.criterioVala} onChange={(e) => atualizarBanco((b) => ({ ...b, criterioVala: e.target.value as 'manual' | 'corsan' }))}>
+          <select
+            value={banco.criterioVala}
+            onChange={(e) => atualizarBanco((b) => ({ ...b, criterioVala: e.target.value as 'nbr17015' | 'corsan' | 'manual' }))}
+          >
+            <option value="nbr17015">NBR 17015 (Tabela B.1)</option>
             <option value="corsan">Tabela CORSAN</option>
             <option value="manual">Tabelas por material</option>
           </select>

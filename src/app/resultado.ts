@@ -1,4 +1,4 @@
-import { dimensionar, orcar, planoEscavacao, type Orcamento, type ResultadoCalculo, type ValaTrecho } from '../engine'
+import { dimensionar, orcar, planoEscavacao, type BancoCustos, type Orcamento, type ResultadoCalculo, type ValaTrecho } from '../engine'
 import { useProjeto } from './store'
 
 /**
@@ -36,15 +36,22 @@ export function useOrcamento(): Orcamento {
   return orcarMemo(rede, resultado, materiais, banco)
 }
 
-const planoMemo = memo((rede: Parameters<typeof planoEscavacao>[0], res: ResultadoCalculo, solo: string, criterio: string) =>
-  planoEscavacao(rede, res, { soloPadrao: solo as never, criterio: criterio as never }),
+const planoMemo = memo((rede: Parameters<typeof planoEscavacao>[0], res: ResultadoCalculo, banco: BancoCustos) =>
+  planoEscavacao(rede, res, {
+    soloPadrao: banco.soloPadrao,
+    criterio: banco.criterioBotaFora,
+    criterioVala: banco.criterioVala === 'corsan' ? 'corsan' : 'nbr17015',
+    passeio: (id) => {
+      const t = rede.trechos.find((x) => x.id === id)
+      return !!banco.pavimentos.find((p) => p.id === (t?.pavimentoId ?? banco.pavimentoPadraoId))?.passeio
+    },
+  }),
 )
 /** Planta de escavação (vala, escoramento e faixa livre por trecho). */
 export function usePlanoEscavacao(): ValaTrecho[] {
   const rede = useProjeto((s) => s.projeto.rede)
-  const solo = useProjeto((s) => s.projeto.banco.soloPadrao)
-  const criterio = useProjeto((s) => s.projeto.banco.criterioBotaFora)
-  return planoMemo(rede, useResultado(), solo, criterio)
+  const banco = useProjeto((s) => s.projeto.banco)
+  return planoMemo(rede, useResultado(), banco)
 }
 
 export const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })

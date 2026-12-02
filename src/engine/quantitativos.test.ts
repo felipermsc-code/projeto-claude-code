@@ -65,7 +65,7 @@ describe('orçamento', () => {
     ],
   }
   const res = dimensionar(rede, PARAMETROS_PADRAO, MATERIAIS_PADRAO)
-  const o = orcar(rede, res, MATERIAIS_PADRAO, BANCO_PADRAO)
+  const o = orcar(rede, res, MATERIAIS_PADRAO, { ...BANCO_PADRAO, criterioVala: 'manual' })
 
   it('quantifica cada trecho', () => {
     expect(o.trechos).toHaveLength(2)
@@ -97,7 +97,7 @@ describe('orçamento', () => {
 
   it('aterro compactado aplica o empolamento', () => {
     const r2: Rede = { ...rede, trechos: rede.trechos.map((t) => ({ ...t, aterroCompactado: true })) }
-    const o2 = orcar(r2, res, MATERIAIS_PADRAO, BANCO_PADRAO)
+    const o2 = orcar(r2, res, MATERIAIS_PADRAO, { ...BANCO_PADRAO, criterioVala: 'manual' })
     expect(o2.trechos[0].reaterro).toBeCloseTo(o.trechos[0].reaterro * EMPOLAMENTO_COMPACTADO, 6)
   })
 
