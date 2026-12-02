@@ -18,12 +18,15 @@ export type Entidade =
 
 export class Desenho {
   readonly camadas = new Map<string, number>()
+  /** espessura de linha por camada (mm) */
+  readonly pesos = new Map<string, number>()
   readonly entidades: Entidade[] = []
   /** escala do tracejado (LTSCALE) */
   escalaTracejado = 1
 
-  camada(nome: string, cor: number) {
+  camada(nome: string, cor: number, pesoMm = 0.18) {
     this.camadas.set(nome, cor)
+    this.pesos.set(nome, pesoMm)
     return this
   }
   linha(c: string, x1: number, y1: number, x2: number, y2: number, tracejada = false) {
@@ -104,6 +107,7 @@ export async function paraDwg(d: Desenho): Promise<Blob> {
   d.camadas.forEach((cor, nome) => {
     const l = new A.Layer(nome)
     l.color = new A.Color(cor)
+    l.lineWeight = pesoDwg(d.pesos.get(nome) ?? 0.18) as never
     doc.layers!.add(l)
     camadas.set(nome, l)
   })
@@ -171,4 +175,11 @@ export async function paraDwg(d: Desenho): Promise<Blob> {
   }
   const bytes = A.DwgWriter.writeToBuffer(doc)
   return new Blob([new Uint8Array(bytes)], { type: 'application/acad' })
+}
+
+/** Espessuras padronizadas do AutoCAD (centésimos de mm). */
+const PESOS_DWG = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211]
+function pesoDwg(mm: number): number {
+  const v = mm * 100
+  return PESOS_DWG.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))
 }

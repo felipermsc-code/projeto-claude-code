@@ -18,22 +18,23 @@ export interface OpcoesPlanta {
 export function desenharPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlanta): Desenho {
   const w = new Desenho()
   const h = 0.002 * op.escala // altura de texto: 2 mm no papel
+  w.escalaTracejado = op.escala / 500
   const rPV = 0.0012 * op.escala
-  w.camada('ESG-REDE', 5).camada('ESG-REDE-EXISTENTE', 8).camada('ESG-PV', 7).camada('ESG-SETA', 1)
-  w.camada('ESG-TXT-TRECHO', 3).camada('ESG-TXT-PV', 6).camada('ESG-TXT-PROF', 2)
+  w.camada('ESG-REDE', 5, 0.5).camada('ESG-REDE-EXISTENTE', 8, 0.35).camada('ESG-PV', 7, 0.35).camada('ESG-SETA', 1, 0.18)
+  w.camada('ESG-TXT-TRECHO', 7, 0.18).camada('ESG-TXT-PV', 6, 0.18).camada('ESG-TXT-PROF', 7, 0.25)
   const mat = (id: string) => p.materiais.find((m) => m.id === id)?.nome.replace(/\s*\(.*\)\s*/, '') ?? id
 
   const base = p.base
   if (base && op.curvas && base.curvas.length) {
-    w.camada('BASE-CURVAS', 9).camada('BASE-CURVAS-MESTRAS', 30)
+    w.camada('BASE-CURVAS', 9, 0.13).camada('BASE-CURVAS-MESTRAS', 30, 0.25)
     for (const c of base.curvas) w.polilinha(Math.round(c.z) % 5 === 0 && Number.isInteger(c.z) ? 'BASE-CURVAS-MESTRAS' : 'BASE-CURVAS', c.pts, c.z)
   }
   if (base && op.ruas && base.ruas.length) {
-    w.camada('BASE-RUAS', 8)
+    w.camada('BASE-RUAS', 8, 0.18)
     for (const r of base.ruas) w.polilinha('BASE-RUAS', r)
   }
   if (base && op.pontos && base.pontos.length) {
-    w.camada('BASE-PONTOS', 2)
+    w.camada('BASE-PONTOS', 3, 0.13)
     for (const pt of base.pontos) {
       w.ponto('BASE-PONTOS', pt.x, pt.y, pt.z)
       w.texto('BASE-PONTOS', pt.x + h * 0.3, pt.y + h * 0.3, h * 0.7, br(pt.z, 2))
@@ -53,7 +54,7 @@ export function desenharPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlan
     const ux = (b.x - a.x) / L
     const uy = (b.y - a.y) / L
     // linha do coletor entre as bordas dos PVs
-    w.linha(t.existente ? 'ESG-REDE-EXISTENTE' : 'ESG-REDE', a.x + ux * rPV, a.y + uy * rPV, b.x - ux * rPV, b.y - uy * rPV)
+    w.linha(t.existente ? 'ESG-REDE-EXISTENTE' : 'ESG-REDE', a.x + ux * rPV, a.y + uy * rPV, b.x - ux * rPV, b.y - uy * rPV, !!t.existente)
     // seta de sentido do escoamento
     const mx = a.x + (b.x - a.x) * 0.5
     const my = a.y + (b.y - a.y) * 0.5
@@ -118,8 +119,8 @@ export interface OpcoesPerfil {
  */
 export function desenharPerfil(perf: Perfil, op: OpcoesPerfil): Desenho {
   const w = new Desenho()
-  w.camada('PERFIL-GRADE', 8).camada('PERFIL-TERRENO', 32).camada('PERFIL-TUBO', 5).camada('PERFIL-LAMINA', 4)
-  w.camada('PERFIL-PV', 7).camada('PERFIL-TEXTO', 7).camada('PERFIL-GUITARRA', 8)
+  w.camada('PERFIL-GRADE', 9, 0.13).camada('PERFIL-TERRENO', 32, 0.35).camada('PERFIL-TUBO', 5, 0.35).camada('PERFIL-LAMINA', 4, 0.25)
+  w.camada('PERFIL-PV', 7, 0.35).camada('PERFIL-TEXTO', 7, 0.18).camada('PERFIL-GUITARRA', 8, 0.18)
   const k = op.escalaH / op.escalaV
   const h = 0.0025 * op.escalaH
   const { pontos, segmentos, extensao } = perf
@@ -207,9 +208,10 @@ export function desenharEscavacao(p: Projeto, plano: ValaTrecho[], op: OpcoesEsc
   const w = new Desenho()
   w.escalaTracejado = op.escala / 500
   const h = 0.002 * op.escala
-  w.camada('ESC-EIXO', 5).camada('ESC-VALA', 1).camada('ESC-LIMITE-MATERIAL', 30).camada('ESC-PV', 7).camada('ESC-TEXTO', 7).camada('ESC-QUADRO', 8)
+  w.camada('ESC-EIXO', 5, 0.35).camada('ESC-VALA', 1, 0.35).camada('ESC-LIMITE-MATERIAL', 30, 0.25).camada('ESC-PV', 7, 0.25)
+  w.camada('ESC-TEXTO', 7, 0.18).camada('ESC-QUADRO', 8, 0.18)
   if (op.ruas && p.base?.ruas.length) {
-    w.camada('BASE-RUAS', 8)
+    w.camada('BASE-RUAS', 8, 0.18)
     for (const r of p.base.ruas) w.polilinha('BASE-RUAS', r)
   }
   const nos = new Map(p.rede.nos.map((n) => [n.id, n]))

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { baixarArquivo } from './arquivo'
 import { paraDwg, paraDxf, type Desenho } from './desenho'
 import { useProjeto } from './store'
@@ -9,112 +9,145 @@ const COR: Record<number, string> = {
   2: '#b58900',
   3: '#2b8a3e',
   4: '#0b8fa8',
-  5: '#1d4ed8',
-  6: '#9c36b5',
+  5: '#1d6fd8',
+  6: '#7a1d6f',
   7: '#18212c',
   8: '#6b7280',
-  9: '#a3a3a3',
-  30: '#e8590c',
+  9: '#d9a066',
+  30: '#b5651d',
   32: '#8a5a2b',
 }
 
-type Caixa = { x: number; y: number; w: number; h: number }
+/** Transformação desenho (m) → tela (px): X = x·s + tx, Y = −y·s + ty */
+type Vista = { s: number; tx: number; ty: number }
 
-/** Pré-visualização do desenho técnico, com zoom (roda) e arraste. */
+/**
+ * Pré-visualização do desenho técnico com a mesma leitura da tela de
+ * traçado: escala uniforme, espessura de linha por camada, textos com
+ * contorno branco (ocultos quando pequenos demais para ler). Roda do mouse
+ * aproxima; arrastar move.
+ */
 export function VisualizadorDesenho({ desenho }: { desenho: Desenho }) {
   const lim = useMemo(() => desenho.limites(), [desenho])
-  const ajuste = useMemo<Caixa | null>(() => {
+  const caixa = useRef<HTMLDivElement>(null)
+  const [tam, setTam] = useState({ w: 800, h: 500 })
+  const [vista, setVista] = useState<Vista | null>(null)
+  const arraste = useRef<{ x: number; y: number; v: Vista } | null>(null)
+
+  useEffect(() => {
+    const el = caixa.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setTam({ w: e.contentRect.width, h: e.contentRect.height }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const ajustar = useCallback((): Vista | null => {
     if (!lim) return null
-    const m = Math.max(lim.x1 - lim.x0, lim.y1 - lim.y0) * 0.04 + 1
-    return { x: lim.x0 - m, y: -lim.y1 - m, w: lim.x1 - lim.x0 + 2 * m, h: lim.y1 - lim.y0 + 2 * m }
-  }, [lim])
-  const [vista, setVista] = useState<Caixa | null>(ajuste)
-  useEffect(() => setVista(ajuste), [ajuste])
-  const svg = useRef<SVGSVGElement>(null)
-  const arraste = useRef<{ x: number; y: number; v: Caixa } | null>(null)
+    const w = Math.max(lim.x1 - lim.x0, 1)
+    const h = Math.max(lim.y1 - lim.y0, 1)
+    const s = Math.min((tam.w - 40) / w, (tam.h - 40) / h)
+    return { s, tx: tam.w / 2 - ((lim.x0 + lim.x1) / 2) * s, ty: tam.h / 2 + ((lim.y0 + lim.y1) / 2) * s }
+  }, [lim, tam])
+  useEffect(() => setVista(ajustar()), [ajustar])
 
-  if (!ajuste || !vista) return <p className="vazio pad">Nada para desenhar ainda.</p>
-
-  const paraDesenho = (ev: { clientX: number; clientY: number }) => {
-    const r = svg.current!.getBoundingClientRect()
-    const esc = Math.max(vista.w / r.width, vista.h / r.height)
-    const cx = vista.x + vista.w / 2 + (ev.clientX - r.left - r.width / 2) * esc
-    const cy = vista.y + vista.h / 2 + (ev.clientY - r.top - r.height / 2) * esc
-    return { cx, cy, esc }
+  if (!lim) return <p className="vazio pad">Nada para desenhar ainda.</p>
+  const v = vista ?? ajustar()!
+  const X = (x: number) => x * v.s + v.tx
+  const Y = (y: number) => -y * v.s + v.ty
+  const cor = (c: string) => COR[desenho.camadas.get(c) ?? 7] ?? '#18212c'
+  const peso = (c: string) => Math.max(0.8, (desenho.pesos.get(c) ?? 0.18) * 6)
+  const tracejado = `${Math.max(6, 1.25 * desenho.escalaTracejado * v.s)} ${Math.max(4, 0.75 * desenho.escalaTracejado * v.s)}`
+  const visivel = (x: number, y: number, r = 0) => {
+    const px = X(x)
+    const py = Y(y)
+    return px > -r - 200 && px < tam.w + r + 200 && py > -r - 200 && py < tam.h + r + 200
   }
 
-  const cor = (c: string) => COR[desenho.camadas.get(c) ?? 7] ?? '#18212c'
-  const els = desenho.entidades.map((e, i) => {
+  const linhas: React.ReactNode[] = []
+  const textos: React.ReactNode[] = []
+  desenho.entidades.forEach((e, i) => {
     switch (e.t) {
       case 'linha':
-        return (
-          <line
-            key={i}
-            x1={e.x1}
-            y1={-e.y1}
-            x2={e.x2}
-            y2={-e.y2}
-            stroke={cor(e.c)}
-            strokeDasharray={e.tracejada ? `${1.25 * desenho.escalaTracejado} ${0.75 * desenho.escalaTracejado}` : undefined}
-          />
+        linhas.push(
+          <line key={i} x1={X(e.x1)} y1={Y(e.y1)} x2={X(e.x2)} y2={Y(e.y2)} stroke={cor(e.c)} strokeWidth={peso(e.c)} strokeDasharray={e.tracejada ? tracejado : undefined} strokeLinecap="round" />,
         )
-      case 'polilinha':
-        return (
-          <polyline key={i} points={e.pts.map(([x, y]) => `${x},${-y}`).join(' ') + (e.fechada ? ` ${e.pts[0][0]},${-e.pts[0][1]}` : '')} fill="none" stroke={cor(e.c)} />
+        break
+      case 'polilinha': {
+        const pts = e.pts.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ')
+        linhas.push(
+          e.fechada ? (
+            <polygon key={i} points={pts} fill="none" stroke={cor(e.c)} strokeWidth={peso(e.c)} />
+          ) : (
+            <polyline key={i} points={pts} fill="none" stroke={cor(e.c)} strokeWidth={peso(e.c)} strokeLinejoin="round" />
+          ),
         )
+        break
+      }
       case 'circulo':
-        return <circle key={i} cx={e.x} cy={-e.y} r={e.r} fill="#fff" stroke={cor(e.c)} />
+        textos.push(<circle key={i} cx={X(e.x)} cy={Y(e.y)} r={Math.max(3, e.r * v.s)} fill="#fff" stroke={cor(e.c)} strokeWidth={Math.max(1.5, peso(e.c))} />)
+        break
       case 'ponto':
-        return <circle key={i} cx={e.x} cy={-e.y} r={0.15} fill={cor(e.c)} />
+        linhas.push(<circle key={i} cx={X(e.x)} cy={Y(e.y)} r={2} fill={cor(e.c)} />)
+        break
       case 'solido':
-        return <polygon key={i} points={[e.a, e.b, e.d].map(([x, y]) => `${x},${-y}`).join(' ')} fill={cor(e.c)} stroke="none" />
-      case 'texto':
-        return (
+        linhas.push(<polygon key={i} points={[e.a, e.b, e.d].map(([x, y]) => `${X(x)},${Y(y)}`).join(' ')} fill={cor(e.c)} />)
+        break
+      case 'texto': {
+        const px = e.h * v.s
+        if (px < 4 || !visivel(e.x, e.y, px * e.s.length)) break // ilegível ou fora da tela
+        textos.push(
           <text
             key={i}
-            x={e.x}
-            y={-e.y}
-            fontSize={e.h}
+            x={X(e.x)}
+            y={Y(e.y)}
+            fontSize={px}
             fill={cor(e.c)}
+            stroke="#fff"
+            strokeWidth={Math.max(2, px * 0.22)}
+            strokeLinejoin="round"
+            paintOrder="stroke"
+            fontWeight={e.c.includes('PROF') ? 700 : 500}
             textAnchor={e.ha === 1 ? 'middle' : e.ha === 2 ? 'end' : 'start'}
             dominantBaseline={e.va === 2 ? 'central' : e.va === 3 ? 'hanging' : 'alphabetic'}
-            transform={e.rot ? `rotate(${-e.rot} ${e.x} ${-e.y})` : undefined}
+            transform={e.rot ? `rotate(${-e.rot} ${X(e.x)} ${Y(e.y)})` : undefined}
           >
             {e.s}
-          </text>
+          </text>,
         )
+        break
+      }
     }
   })
 
   return (
-    <div className="visualizador">
+    <div className="visualizador" ref={caixa}>
       <svg
-        ref={svg}
-        viewBox={`${vista.x} ${vista.y} ${vista.w} ${vista.h}`}
-        preserveAspectRatio="xMidYMid meet"
-        fontFamily="Arial, Helvetica, sans-serif"
+        width={tam.w}
+        height={tam.h}
+        fontFamily="Inter, Arial, Helvetica, sans-serif"
         onWheel={(ev) => {
-          const { cx, cy } = paraDesenho(ev)
-          const f = ev.deltaY > 0 ? 1.2 : 1 / 1.2
-          setVista({ x: cx - (cx - vista.x) * f, y: cy - (cy - vista.y) * f, w: vista.w * f, h: vista.h * f })
+          const r = (ev.currentTarget as SVGSVGElement).getBoundingClientRect()
+          const mx = ev.clientX - r.left
+          const my = ev.clientY - r.top
+          const f = ev.deltaY > 0 ? 1 / 1.25 : 1.25
+          setVista({ s: v.s * f, tx: mx - (mx - v.tx) * f, ty: my - (my - v.ty) * f })
         }}
         onPointerDown={(ev) => {
-          ;(ev.target as Element).setPointerCapture?.(ev.pointerId)
-          arraste.current = { x: ev.clientX, y: ev.clientY, v: vista }
+          ;(ev.currentTarget as Element).setPointerCapture?.(ev.pointerId)
+          arraste.current = { x: ev.clientX, y: ev.clientY, v }
         }}
         onPointerMove={(ev) => {
           const a = arraste.current
-          if (!a) return
-          const { esc } = paraDesenho(ev)
-          setVista({ ...a.v, x: a.v.x - (ev.clientX - a.x) * esc, y: a.v.y - (ev.clientY - a.y) * esc })
+          if (a) setVista({ ...a.v, tx: a.v.tx + ev.clientX - a.x, ty: a.v.ty + ev.clientY - a.y })
         }}
         onPointerUp={() => (arraste.current = null)}
       >
-        <g strokeWidth={1} vectorEffect="non-scaling-stroke" style={{ vectorEffect: 'non-scaling-stroke' }}>
-          {els}
-        </g>
+        <rect width={tam.w} height={tam.h} fill="#f7f8f6" />
+        <g>{linhas}</g>
+        <g>{textos}</g>
       </svg>
-      <button className="ajustar" onClick={() => setVista(ajuste)}>
+      <button className="ajustar" onClick={() => setVista(ajustar())}>
         Ajustar à tela
       </button>
     </div>
