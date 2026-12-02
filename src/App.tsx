@@ -9,7 +9,6 @@ import PlantaRede from './app/PlantaRede'
 import Perfil from './app/Perfil'
 import PainelPropriedades from './app/PainelPropriedades'
 import { PlanilhaNos, PlanilhaObservacoes, PlanilhaResultados, PlanilhaTrechos } from './app/Planilhas'
-import { projetoExemplo } from './app/exemplo'
 import { nomeFuso } from './app/geo'
 import { useOrcamento, useResultado } from './app/resultado'
 import { gerarMemorial } from './app/memorial'
@@ -146,12 +145,6 @@ export default function App() {
           <button onClick={() => arquivo.current?.click()}>Abrir</button>
           <button onClick={salvar} title="Ctrl+S">
             Salvar
-          </button>
-          <button
-            onClick={() => (!projeto.rede.nos.length || confirm('Abrir o projeto de exemplo no lugar do atual?')) && (carregar(projetoExemplo()), setAba('mapa'))}
-            title="Abre uma rede pronta para conhecer o programa"
-          >
-            Exemplo
           </button>
           <input ref={arquivo} type="file" accept=".json" hidden onChange={abrir} />
         </div>

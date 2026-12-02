@@ -17,7 +17,17 @@ const COR_STATUS = {
   pendente: '#7a8594',
 }
 
-type Fundo = 'mapa' | 'satelite'
+type Fundo = 'mapa' | 'satelite' | 'nenhum'
+const CHAVE_FUNDO = 'rede-esgoto:fundo'
+function fundoSalvo(): Fundo {
+  try {
+    const f = localStorage.getItem(CHAVE_FUNDO)
+    if (f === 'mapa' || f === 'satelite' || f === 'nenhum') return f
+  } catch {
+    /* sem armazenamento */
+  }
+  return 'mapa'
+}
 
 const ESTILO: maplibregl.StyleSpecification = {
   version: 8,
@@ -39,7 +49,10 @@ const ESTILO: maplibregl.StyleSpecification = {
     },
   },
   layers: [
-    { id: 'fundo-osm', type: 'raster', source: 'osm' },
+    // fundo neutro, visível quando o mapa está desligado
+    { id: 'fundo-neutro', type: 'background', paint: { 'background-color': '#f7f8f6' } },
+    // começam ocultas para não baixar imagens antes de saber a escolha do usuário
+    { id: 'fundo-osm', type: 'raster', source: 'osm', layout: { visibility: 'none' } },
     { id: 'fundo-satelite', type: 'raster', source: 'satelite', layout: { visibility: 'none' } },
   ],
 }
@@ -68,7 +81,15 @@ export default function MapView() {
   const div = useRef<HTMLDivElement>(null)
   const mapa = useRef<maplibregl.Map | null>(null)
   const [pronto, setPronto] = useState(false)
-  const [fundo, setFundo] = useState<Fundo>('mapa')
+  const [fundo, setFundoEstado] = useState<Fundo>(fundoSalvo)
+  const setFundo = (f: Fundo) => {
+    setFundoEstado(f)
+    try {
+      localStorage.setItem(CHAVE_FUNDO, f)
+    } catch {
+      /* sem armazenamento: vale só nesta sessão */
+    }
+  }
   const [busca, setBusca] = useState('')
   const [buscando, setBuscando] = useState(false)
 
@@ -520,6 +541,7 @@ export default function MapView() {
     <div className="mapa-wrap">
       <div ref={div} className="mapa" />
       <div className="mapa-controles">
+        {fundo !== 'nenhum' && (
         <form onSubmit={buscar} className="busca">
           <input
             value={busca}
@@ -529,12 +551,20 @@ export default function MapView() {
           />
           <button disabled={buscando}>{buscando ? '…' : 'Ir'}</button>
         </form>
+        )}
         <div className="segmentado">
           <button className={fundo === 'mapa' ? 'ativo' : ''} onClick={() => setFundo('mapa')}>
             Mapa
           </button>
           <button className={fundo === 'satelite' ? 'ativo' : ''} onClick={() => setFundo('satelite')}>
             Satélite
+          </button>
+          <button
+            className={fundo === 'nenhum' ? 'ativo' : ''}
+            onClick={() => setFundo('nenhum')}
+            title="Desliga o mapa: o lançamento usa só o CAD importado"
+          >
+            Sem mapa
           </button>
         </div>
         <button className="btn-sec" onClick={enquadrar} title="Ajustar a rede à tela">
@@ -549,7 +579,7 @@ export default function MapView() {
             {mostrarValas ? 'Ocultar valas' : 'Mostrar valas'}
           </button>
         )}
-        {!base && rede.nos.length > 0 && (
+        {!base && fundo !== 'nenhum' && rede.nos.length > 0 && (
           <button onClick={cotasSatelite} disabled={buscandoRelevo} title="Estimativa preliminar das cotas dos PVs sem cota, por modelo digital de elevação">
             {buscandoRelevo ? 'Consultando relevo…' : 'Cotas por satélite'}
           </button>
@@ -560,7 +590,7 @@ export default function MapView() {
         <div className="dica">
           {tracandoDe
             ? 'Clique para criar o próximo PV · clique num PV existente para ligar (confluência) · botão direito ou Esc encerra o coletor'
-            : 'Clique no mapa para iniciar um coletor (de montante para jusante) · clique no último PV de um coletor para continuá-lo'}
+            : 'Clique na área de desenho para iniciar um coletor (de montante para jusante) · clique no último PV de um coletor para continuá-lo'}
         </div>
       )}
     </div>
