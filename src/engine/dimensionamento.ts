@@ -242,8 +242,8 @@ function verificar(
   obs: Observacao[],
 ) {
   const add = (nivel: 'erro' | 'aviso', m: string) => obs.push({ nivel, trechoId: t.id, mensagem: `${t.nome || t.id}: ${m}` })
-  const f2 = (x: number) => x.toFixed(2)
-  const f4 = (x: number) => x.toFixed(4)
+  const f2 = (x: number) => x.toFixed(2).replace('.', ',')
+  const f4 = (x: number) => x.toFixed(4).replace('.', ',')
 
   if (r.extensao > p.distanciaMaximaPV + EPS)
     add('aviso', `extensão ${f2(r.extensao)} m maior que a distância máxima entre PVs (${p.distanciaMaximaPV} m)`)
@@ -293,7 +293,7 @@ function resultadosNos(
       obs.push({
         nivel: 'aviso',
         noId: n.id,
-        mensagem: `Nó ${n.nome}: queda de ${queda.toFixed(2)} m exige tubo de queda (degrau máximo ${p.degrauMaximo} m)`,
+        mensagem: `Nó ${n.nome}: queda de ${queda.toFixed(2).replace('.', ',')} m exige tubo de queda (degrau máximo ${String(p.degrauMaximo).replace('.', ',')} m)`,
       })
     } else if (!rc.length && tipo === 'PV') {
       tipo = 'TL' // ponta seca: terminal de limpeza

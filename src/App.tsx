@@ -11,7 +11,8 @@ import PainelPropriedades from './app/PainelPropriedades'
 import { PlanilhaNos, PlanilhaObservacoes, PlanilhaResultados, PlanilhaTrechos } from './app/Planilhas'
 import { projetoExemplo } from './app/exemplo'
 import { nomeFuso } from './app/geo'
-import { useResultado } from './app/resultado'
+import { useOrcamento, useResultado } from './app/resultado'
+import { gerarMemorial } from './app/memorial'
 import { useProjeto, type Aba } from './app/store'
 
 const ABAS: [Aba, string][] = [
@@ -45,6 +46,28 @@ function Status() {
       <span className="luz" />
       {texto}
       {semCota > 0 && <span className="pendencia">{semCota} PV sem cota</span>}
+    </button>
+  )
+}
+
+function BotaoMemorial() {
+  const projeto = useProjeto((s) => s.projeto)
+  const resultado = useResultado()
+  const orcamento = useOrcamento()
+  const setMensagem = useProjeto((s) => s.setMensagem)
+  function abrir() {
+    const w = window.open('', '_blank')
+    if (!w) {
+      setMensagem('O navegador bloqueou a janela do memorial. Permita pop-ups para este site e tente de novo.')
+      return
+    }
+    w.document.open()
+    w.document.write(gerarMemorial(projeto, resultado, orcamento))
+    w.document.close()
+  }
+  return (
+    <button onClick={abrir} disabled={!resultado.trechos.length} title="Memorial descritivo e de cálculo, para imprimir ou salvar em PDF">
+      Memorial (PDF)
     </button>
   )
 }
@@ -139,6 +162,7 @@ export default function App() {
           <button onClick={() => setExportarDxf(true)} disabled={!projeto.rede.nos.length} title="Planta da rede para CAD">
             Exportar DXF
           </button>
+          <BotaoMemorial />
         </div>
         <div className="grupo">
           <button onClick={desfazer} disabled={!passado.length} title="Desfazer (Ctrl+Z)">

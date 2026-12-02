@@ -156,7 +156,7 @@ export default function Perfil() {
   )
 }
 
-function Desenho({
+export function Desenho({
   ref,
   perfil,
   largura,

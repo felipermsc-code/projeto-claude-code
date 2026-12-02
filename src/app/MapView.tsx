@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BaseTopografica } from '../engine'
 import { deUTM, type FusoUTM } from './geo'
 import PainelBase from './PainelBase'
+import { cotasPorRelevo } from './relevo'
 import { fmt, statusPorTrecho, useResultado } from './resultado'
 import { useProjeto } from './store'
 
@@ -419,6 +420,40 @@ export default function MapView() {
     }
   }
 
+  const [buscandoRelevo, setBuscandoRelevo] = useState(false)
+  async function cotasSatelite() {
+    const st = useProjeto.getState()
+    const alvo = st.projeto.rede.nos.filter((n) => n.lon != null && (n.cotaTerreno == null || n.cotaOrigem === 'relevo'))
+    if (!alvo.length) {
+      st.setMensagem('Todos os PVs já têm cota. Para usar o relevo, apague a cota dos PVs desejados.')
+      return
+    }
+    if (
+      !confirm(
+        `Estimar a cota de ${alvo.length} PV(s) pelo relevo de satélite (SRTM 30 m)?\n\n` +
+          'A precisão é de alguns metros: serve para estudos preliminares, não substitui levantamento topográfico. ' +
+          'As coordenadas dos PVs serão enviadas a um serviço público de elevação (OpenTopoData).',
+      )
+    )
+      return
+    setBuscandoRelevo(true)
+    try {
+      const z = await cotasPorRelevo(
+        alvo.map((n) => ({ lat: n.lat!, lon: n.lon! })),
+        (k) => st.setMensagem(`Consultando relevo… ${k}/${alvo.length}`),
+      )
+      const patches = alvo.flatMap((n, i) =>
+        z[i] == null ? [] : [{ id: n.id, patch: { cotaTerreno: Math.round(z[i]! * 100) / 100, cotaOrigem: 'relevo' as const } }],
+      )
+      useProjeto.getState().atualizarEmLote(patches, [])
+      st.setMensagem(`${patches.length} cota(s) estimada(s) pelo relevo de satélite.${patches.length < alvo.length ? ` ${alvo.length - patches.length} sem dado.` : ''}`)
+    } catch (e) {
+      st.setMensagem((e as Error).message)
+    } finally {
+      setBuscandoRelevo(false)
+    }
+  }
+
   function enquadrar() {
     const nos = useProjeto.getState().projeto.rede.nos.filter((n) => n.lon != null)
     if (!nos.length || !mapa.current) return
@@ -451,6 +486,11 @@ export default function MapView() {
         <button className="btn-sec" onClick={enquadrar} title="Ajustar a rede à tela">
           Ver rede inteira
         </button>
+        {!base && rede.nos.length > 0 && (
+          <button onClick={cotasSatelite} disabled={buscandoRelevo} title="Estimativa preliminar das cotas dos PVs sem cota, por modelo digital de elevação">
+            {buscandoRelevo ? 'Consultando relevo…' : 'Cotas por satélite'}
+          </button>
+        )}
       </div>
       {base && <PainelBase mostrar={mostrarBase} aoMostrar={setMostrarBase} />}
       {ferramenta === 'tracar' && (

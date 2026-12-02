@@ -20,7 +20,16 @@ reescrita do zero para rodar no navegador.
   - recobrimento mínimo, concordância pela geratriz superior, degraus e tubos de queda;
   - verificação de redes existentes (diâmetro e cotas fixados).
 - **Planilhas** de nós, trechos, resultados e observações; exportação para Excel (CSV).
-- Projeto salvo automaticamente no navegador e em arquivo (`.esgoto.json`).
+- **Perfil longitudinal** de cada coletor, com tabela de dados; exporta SVG, PNG e DXF.
+- **Quantitativos e orçamento**: larguras de vala por tabela, escavação por faixa
+  de profundidade, escoramento automático, reaterro, pavimento, tubos e PVs;
+  banco de custos editável e reutilizável (cole preços do Excel/SINAPI).
+- **Topografia**: importa DXF com curvas de nível, ruas e pontos cotados; a cota
+  de cada PV é interpolada automaticamente. Sem DXF, estima cotas pelo relevo de
+  satélite (SRTM, apenas para estudo preliminar).
+- **Exportação para CAD**: planta (UTM) e perfis em DXF.
+- **Memorial descritivo e de cálculo** pronto para imprimir ou salvar em PDF.
+- Projeto salvo automaticamente no navegador (IndexedDB) e em arquivo (`.esgoto.json`).
 
 ## Como usar
 
