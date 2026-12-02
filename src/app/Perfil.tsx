@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { baixarArquivo } from './arquivo'
+import { dxfPerfil } from './exportarDxf'
 import { coletores, montarPerfil, passoEscala, type Perfil as TPerfil } from './perfil'
 import { fmt, statusPorTrecho, useResultado } from './resultado'
 import { useProjeto } from './store'
@@ -39,6 +40,8 @@ export default function Perfil() {
   }, [coletorSel])
   const [ateExutorio, setAteExutorio] = useState(false)
   const [laminaInicio, setLaminaInicio] = useState(true)
+  const [escH, setEscH] = useState(1000)
+  const [escV, setEscV] = useState(100)
 
   const perfil = useMemo(
     () => montarPerfil(rede, resultado, coletor, ateExutorio, (id) => materiais.find((m) => m.id === id)?.nome ?? id),
@@ -107,6 +110,31 @@ export default function Perfil() {
           <input type="checkbox" checked={laminaInicio} onChange={(e) => setLaminaInicio(e.target.checked)} /> Mostrar lâmina de início de plano
         </label>
         <span className="espaco" />
+        <label>
+          Escalas H 1:
+          <select value={escH} onChange={(e) => setEscH(Number(e.target.value))} aria-label="Escala horizontal">
+            {[500, 1000, 2000].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>{' '}
+          V 1:
+          <select value={escV} onChange={(e) => setEscV(Number(e.target.value))} aria-label="Escala vertical">
+            {[50, 100, 200].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <button
+          onClick={() =>
+            perfil &&
+            baixarArquivo(
+              `${nomeArq}.dxf`,
+              dxfPerfil(perfil, { escalaH: escH, escalaV: escV, titulo: `${nomeProjeto} - coletor ${coletor}${ateExutorio ? ' até o exutório' : ''}` }),
+            )
+          }
+        >
+          Exportar DXF
+        </button>
         <button onClick={exportarSVG}>Exportar SVG</button>
         <button onClick={exportarPNG}>Exportar PNG</button>
       </div>

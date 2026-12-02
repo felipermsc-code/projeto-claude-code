@@ -1,7 +1,10 @@
 import { create } from 'zustand'
 import {
   BANCO_PADRAO,
+  BASE_VAZIA,
+  indiceDe,
   MATERIAIS_PADRAO,
+  type BaseTopografica,
   type BancoCustos,
   PARAMETROS_PADRAO,
   type Material,
@@ -11,6 +14,7 @@ import {
   type Trecho,
 } from '../engine'
 import { deUTM, fusoPara, paraUTM, type FusoUTM } from './geo'
+import { carregarLocal, salvarLocal } from './persistencia'
 
 export interface Projeto {
   versao: 1
@@ -20,13 +24,14 @@ export interface Projeto {
   parametros: ParametrosCalculo
   materiais: Material[]
   banco: BancoCustos
+  /** curvas de nível, ruas e pontos cotados importados (UTM) */
+  base?: BaseTopografica
 }
 
 export type Ferramenta = 'selecionar' | 'tracar'
 export type Aba = 'mapa' | 'nos' | 'trechos' | 'resultados' | 'perfil' | 'orcamento' | 'banco' | 'observacoes'
 export type Selecao = { tipo: 'no' | 'trecho'; id: string } | null
 
-const CHAVE_LOCAL = 'rede-esgoto:projeto'
 const LIMITE_HISTORICO = 100
 
 export function projetoNovo(): Projeto {
@@ -41,14 +46,15 @@ export function projetoNovo(): Projeto {
   }
 }
 
-function carregarLocal(): Projeto {
-  try {
-    const s = localStorage.getItem(CHAVE_LOCAL)
-    if (s) return normalizar(JSON.parse(s))
-  } catch {
-    /* armazenamento indisponível ou corrompido */
-  }
-  return projetoNovo()
+/**
+ * Cota do terreno automática pela base topográfica (se houver), exceto
+ * quando o usuário digitou a cota.
+ */
+function comCotaAutomatica(p: Projeto, n: No): No {
+  if (!p.base || n.cotaOrigem === 'manual') return n
+  const c = indiceDe(p.base).cota(n.x, n.y)
+  if (!c) return n
+  return { ...n, cotaTerreno: Math.round(c.z * 1000) / 1000, cotaOrigem: c.origem }
 }
 
 /** Completa campos ausentes de projetos salvos em versões anteriores. */
@@ -111,13 +117,19 @@ interface Estado {
   atualizarParametros: (patch: Partial<ParametrosCalculo>) => void
   atualizarBanco: (fn: (b: BancoCustos) => BancoCustos) => void
   atualizarMateriais: (fn: (m: Material[]) => Material[]) => void
+  /** fim do arraste de um nó: recalcula a cota pela topografia */
+  finalizarArrasto: (id: string) => void
+  importarBase: (dados: Pick<BaseTopografica, 'curvas' | 'ruas' | 'pontos'>, fuso: FusoUTM, substituir: boolean) => void
+  removerBase: () => void
+  /** calcula cotas pela base: 'pendentes' = só nós sem cota; 'automaticas' = todas exceto as digitadas; 'todas' */
+  calcularCotas: (quais: 'pendentes' | 'automaticas' | 'todas') => { calculadas: number; falhas: number }
   removerSelecao: () => void
   dividirTrecho: (id: string) => void
   inverterTrecho: (id: string) => void
 }
 
 export const useProjeto = create<Estado>((set, get) => ({
-  projeto: carregarLocal(),
+  projeto: projetoNovo(),
   passado: [],
   futuro: [],
   ferramenta: 'tracar',
@@ -213,12 +225,13 @@ export const useProjeto = create<Estado>((set, get) => ({
         vazaoPontualFim: 0,
         tipo: 'PV',
       }
+      const noFinal = comCotaAutomatica({ ...p, fuso }, no)
       const trechos = [...p.rede.trechos]
       if (tracandoDe) {
         const tid = proximoId(trechos)
         trechos.push({ id: tid, nome: `T${tid}`, noMontante: tracandoDe, noJusante: id })
       }
-      return { ...p, fuso, rede: { nos: [...p.rede.nos, no], trechos } }
+      return { ...p, fuso, rede: { nos: [...p.rede.nos, noFinal], trechos } }
     })
     set({ tracandoDe: novoNo, selecao: { tipo: 'no', id: novoNo }, mensagem: null })
   },
@@ -242,10 +255,11 @@ export const useProjeto = create<Estado>((set, get) => ({
           ...p.rede,
           nos: p.rede.nos.map((n) => {
             if (n.id !== id) return n
-            const m = { ...n, ...patch }
-            // coordenadas UTM editadas à mão: reposiciona no mapa
+            const m: No = { ...n, ...patch }
+            if ('cotaTerreno' in patch && !('cotaOrigem' in patch)) m.cotaOrigem = patch.cotaTerreno == null ? undefined : 'manual'
+            // coordenadas UTM editadas à mão: reposiciona no mapa e recalcula a cota
             if (fuso && (patch.x !== undefined || patch.y !== undefined)) {
-              return { ...m, ...deUTM(fuso, m.x, m.y) }
+              return comCotaAutomatica(p, { ...m, ...deUTM(fuso, m.x, m.y) })
             }
             return m
           }),
@@ -262,7 +276,9 @@ export const useProjeto = create<Estado>((set, get) => ({
   atualizarEmLote: (nos, trechos) =>
     get().alterar((p) => {
       const pn = new Map<string, Partial<No>>()
-      nos.forEach(({ id, patch }) => pn.set(id, { ...pn.get(id), ...patch }))
+      nos.forEach(({ id, patch }) =>
+        pn.set(id, { ...pn.get(id), ...patch, ...('cotaTerreno' in patch && !('cotaOrigem' in patch) ? { cotaOrigem: 'manual' as const } : {}) }),
+      )
       const pt = new Map<string, Partial<Trecho>>()
       trechos.forEach(({ id, patch }) => pt.set(id, { ...pt.get(id), ...patch }))
       return {
@@ -273,6 +289,45 @@ export const useProjeto = create<Estado>((set, get) => ({
         },
       }
     }),
+
+  finalizarArrasto: (id) =>
+    get().alterarSemHistorico((p) =>
+      p.base ? { ...p, rede: { ...p.rede, nos: p.rede.nos.map((n) => (n.id === id ? comCotaAutomatica(p, n) : n)) } } : p,
+    ),
+
+  importarBase: (dados, fuso, substituir) =>
+    get().alterar((p) => {
+      const atual = p.base ?? BASE_VAZIA
+      const base: BaseTopografica = substituir
+        ? { ...atual, ...dados }
+        : { ...atual, curvas: [...atual.curvas, ...dados.curvas], ruas: [...atual.ruas, ...dados.ruas], pontos: [...atual.pontos, ...dados.pontos] }
+      const q: Projeto = { ...p, fuso: p.fuso ?? fuso, base }
+      return { ...q, rede: { ...q.rede, nos: q.rede.nos.map((n) => comCotaAutomatica(q, n)) } }
+    }),
+
+  removerBase: () => get().alterar((p) => ({ ...p, base: undefined })),
+
+  calcularCotas: (quais) => {
+    let calculadas = 0
+    let falhas = 0
+    get().alterar((p) => {
+      if (!p.base) return p
+      const idx = indiceDe(p.base)
+      const nos = p.rede.nos.map((n) => {
+        const alvo = quais === 'todas' || n.cotaTerreno == null || (quais === 'automaticas' && n.cotaOrigem !== 'manual')
+        if (!alvo) return n
+        const c = idx.cota(n.x, n.y)
+        if (!c) {
+          falhas++
+          return n
+        }
+        calculadas++
+        return { ...n, cotaTerreno: Math.round(c.z * 1000) / 1000, cotaOrigem: c.origem }
+      })
+      return { ...p, rede: { ...p.rede, nos } }
+    })
+    return { calculadas, falhas }
+  },
 
   atualizarBanco: (fn) => get().alterar((p) => ({ ...p, banco: fn(p.banco) })),
   atualizarMateriais: (fn) => get().alterar((p) => ({ ...p, materiais: fn(p.materiais) })),
@@ -330,7 +385,7 @@ export const useProjeto = create<Estado>((set, get) => ({
       return {
         ...p,
         rede: {
-          nos: [...p.rede.nos, m],
+          nos: [...p.rede.nos, comCotaAutomatica(p, m)],
           trechos: p.rede.trechos.flatMap((x) => (x.id === id ? [t1, t2] : [x])),
         },
       }
@@ -358,16 +413,22 @@ export const useProjeto = create<Estado>((set, get) => ({
     })),
 }))
 
-// salvamento automático no navegador
+// salvamento automático no navegador (IndexedDB)
 let timer: ReturnType<typeof setTimeout> | undefined
+let carregado = false
 useProjeto.subscribe((s, anterior) => {
-  if (s.projeto === anterior.projeto) return
+  if (s.projeto === anterior.projeto || !carregado) return
   clearTimeout(timer)
-  timer = setTimeout(() => {
-    try {
-      localStorage.setItem(CHAVE_LOCAL, JSON.stringify(s.projeto))
-    } catch {
-      /* sem armazenamento: o usuário ainda pode salvar em arquivo */
-    }
-  }, 400)
+  timer = setTimeout(async () => {
+    if (!(await salvarLocal(s.projeto)))
+      useProjeto.getState().setMensagem('Não foi possível salvar automaticamente no navegador. Use "Salvar" para guardar em arquivo.')
+  }, 500)
+})
+
+// recupera o último projeto aberto
+carregarLocal<Partial<Projeto>>().then((p) => {
+  carregado = true
+  const st = useProjeto.getState()
+  // só substitui se o usuário ainda não começou a trabalhar
+  if (p && !st.passado.length) st.carregar(p as Projeto)
 })

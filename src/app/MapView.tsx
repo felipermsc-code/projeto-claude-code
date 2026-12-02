@@ -1,7 +1,10 @@
 import type * as GeoJSON from 'geojson'
 import maplibregl, { type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { BaseTopografica } from '../engine'
+import { deUTM, type FusoUTM } from './geo'
+import PainelBase from './PainelBase'
 import { fmt, statusPorTrecho, useResultado } from './resultado'
 import { useProjeto } from './store'
 
@@ -73,6 +76,9 @@ export default function MapView() {
   const tracandoDe = useProjeto((s) => s.tracandoDe)
   const resultado = useResultado()
   const carga = useProjeto((s) => s.carga)
+  const base = useProjeto((s) => s.projeto.base)
+  const fuso = useProjeto((s) => s.projeto.fuso)
+  const [mostrarBase, setMostrarBase] = useState(true)
 
   // ------------------------------------------------------------ criação
   useEffect(() => {
@@ -96,6 +102,42 @@ export default function MapView() {
 
     m.on('load', () => {
       m.addImage('seta', imagemSeta(), { pixelRatio: 2 })
+      m.addSource('base-curvas', { type: 'geojson', data: VAZIO })
+      m.addSource('base-ruas', { type: 'geojson', data: VAZIO })
+      m.addSource('base-pontos', { type: 'geojson', data: VAZIO })
+      m.addLayer({ id: 'base-ruas', type: 'line', source: 'base-ruas', paint: { 'line-color': '#5b6776', 'line-width': 1.2 } })
+      m.addLayer({
+        id: 'base-curvas',
+        type: 'line',
+        source: 'base-curvas',
+        paint: {
+          'line-color': ['case', ['get', 'mestra'], '#b5651d', '#d9a066'],
+          'line-width': ['case', ['get', 'mestra'], 1.6, 0.8],
+        },
+      })
+      m.addLayer({
+        id: 'base-curvas-rotulo',
+        type: 'symbol',
+        source: 'base-curvas',
+        minzoom: 15,
+        filter: ['==', ['get', 'mestra'], true],
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'rotulo'], 'text-font': ['Open Sans Semibold'], 'text-size': 10 },
+        paint: { 'text-color': '#8a4b12', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
+      })
+      m.addLayer({
+        id: 'base-pontos',
+        type: 'circle',
+        source: 'base-pontos',
+        paint: { 'circle-radius': 2.5, 'circle-color': '#2b8a3e' },
+      })
+      m.addLayer({
+        id: 'base-pontos-rotulo',
+        type: 'symbol',
+        source: 'base-pontos',
+        minzoom: 17,
+        layout: { 'text-field': ['get', 'rotulo'], 'text-font': ['Open Sans Semibold'], 'text-size': 10, 'text-offset': [0, 0.9] },
+        paint: { 'text-color': '#2b8a3e', 'text-halo-color': '#fff', 'text-halo-width': 1.4 },
+      })
       m.addSource('trechos', { type: 'geojson', data: VAZIO })
       m.addSource('nos', { type: 'geojson', data: VAZIO })
       m.addSource('guia', { type: 'geojson', data: VAZIO })
@@ -254,6 +296,7 @@ export default function MapView() {
     })
     m.on('mouseup', () => {
       if (arrastando) {
+        useProjeto.getState().finalizarArrasto(arrastando)
         arrastando = null
         m.getCanvas().style.cursor = ''
       }
@@ -319,6 +362,20 @@ export default function MapView() {
     ;(m.getSource('nos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: pontos })
     if (!tracandoDe) (m.getSource('guia') as GeoJSONSource).setData(VAZIO)
   }, [pronto, rede, resultado, selecao, tracandoDe])
+
+  // base topográfica → mapa (convertida de UTM para graus uma vez por base)
+  const baseGeo = useMemo(() => (base && fuso ? baseParaGeoJSON(base, fuso) : null), [base, fuso])
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || !pronto) return
+    ;(m.getSource('base-curvas') as GeoJSONSource).setData(baseGeo?.curvas ?? VAZIO)
+    ;(m.getSource('base-ruas') as GeoJSONSource).setData(baseGeo?.ruas ?? VAZIO)
+    ;(m.getSource('base-pontos') as GeoJSONSource).setData(baseGeo?.pontos ?? VAZIO)
+    for (const id of ['base-curvas', 'base-curvas-rotulo', 'base-ruas', 'base-pontos', 'base-pontos-rotulo'])
+      m.setLayoutProperty(id, 'visibility', mostrarBase ? 'visible' : 'none')
+    // base recém-importada num projeto sem rede: enquadra a base
+    if (baseGeo?.limites && !useProjeto.getState().projeto.rede.nos.length) m.fitBounds(baseGeo.limites, { padding: 40, maxZoom: 18, duration: 1000 })
+  }, [pronto, baseGeo, mostrarBase])
 
   useEffect(() => {
     const m = mapa.current
@@ -395,6 +452,7 @@ export default function MapView() {
           Ver rede inteira
         </button>
       </div>
+      {base && <PainelBase mostrar={mostrarBase} aoMostrar={setMostrarBase} />}
       {ferramenta === 'tracar' && (
         <div className="dica">
           {tracandoDe
@@ -404,4 +462,46 @@ export default function MapView() {
       )}
     </div>
   )
+}
+
+function baseParaGeoJSON(base: BaseTopografica, fuso: FusoUTM) {
+  const ll = ([x, y]: [number, number]): [number, number] => {
+    const g = deUTM(fuso, x, y)
+    return [g.lon, g.lat]
+  }
+  let o = Infinity
+  let s = Infinity
+  let l = -Infinity
+  let n = -Infinity
+  const ext = ([lon, lat]: [number, number]) => {
+    o = Math.min(o, lon)
+    l = Math.max(l, lon)
+    s = Math.min(s, lat)
+    n = Math.max(n, lat)
+  }
+  const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features })
+  const curvas = fc(
+    base.curvas.map((c) => {
+      const coords = c.pts.map(ll)
+      coords.forEach(ext)
+      const mestra = Number.isInteger(c.z) && Math.round(c.z) % 5 === 0
+      return { type: 'Feature', properties: { mestra, rotulo: String(c.z).replace('.', ',') }, geometry: { type: 'LineString', coordinates: coords } }
+    }),
+  )
+  const ruas = fc(
+    base.ruas.map((r) => {
+      const coords = r.map(ll)
+      coords.forEach(ext)
+      return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } }
+    }),
+  )
+  const pontos = fc(
+    base.pontos.map((p) => {
+      const c = ll([p.x, p.y])
+      ext(c)
+      return { type: 'Feature', properties: { rotulo: p.z.toFixed(2).replace('.', ',') }, geometry: { type: 'Point', coordinates: c } }
+    }),
+  )
+  const limites: [[number, number], [number, number]] | null = Number.isFinite(o) ? [[o, s], [l, n]] : null
+  return { curvas, ruas, pontos, limites }
 }

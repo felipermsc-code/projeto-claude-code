@@ -1,5 +1,6 @@
 import type { AjusteRugosidade } from './hidraulica'
 import type { TabelaVala } from './quantitativos'
+import type { OrigemCota } from './topografia'
 
 /** Nó da rede (PV, TL, TIL, CP...). Coordenadas planas em metros (UTM ou arbitrárias). */
 export interface No {
@@ -12,6 +13,8 @@ export interface No {
   lat?: number
   /** cota do terreno (m); null = ainda não definida */
   cotaTerreno: number | null
+  /** de onde veio a cota: digitada, curvas de nível, pontos cotados ou relevo (satélite) */
+  cotaOrigem?: OrigemCota
   /** vazão pontual concentrada no nó, início de plano (l/s) */
   vazaoPontualInicio: number
   /** vazão pontual concentrada no nó, fim de plano (l/s) */

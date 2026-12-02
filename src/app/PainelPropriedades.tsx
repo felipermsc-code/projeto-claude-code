@@ -1,3 +1,4 @@
+import { indiceDe } from '../engine'
 import { CampoNumero, CampoTexto, TIPOS_NO } from './campos'
 import { fmt, moeda, useOrcamento, useResultado } from './resultado'
 import { useProjeto } from './store'
@@ -26,7 +27,15 @@ function Valor({ rotulo, v, un }: { rotulo: string; v: string; un?: string }) {
 export default function PainelPropriedades() {
   const selecao = useProjeto((s) => s.selecao)
   const projeto = useProjeto((s) => s.projeto)
-  const { atualizarNo, atualizarTrecho, removerSelecao, dividirTrecho, inverterTrecho, setSelecao, setAba } = useProjeto()
+  const { atualizarNo, atualizarTrecho, removerSelecao, dividirTrecho, inverterTrecho, setSelecao, setAba, setMensagem } = useProjeto()
+  function calcularCotaNo(id: string) {
+    const p = useProjeto.getState().projeto
+    const n = p.rede.nos.find((x) => x.id === id)
+    if (!p.base || !n) return
+    const c = indiceDe(p.base).cota(n.x, n.y)
+    if (c) atualizarNo(id, { cotaTerreno: Math.round(c.z * 1000) / 1000, cotaOrigem: c.origem })
+    else setMensagem('Este PV está fora do alcance da topografia (aumente o raio de busca na base topográfica).')
+  }
   const resultado = useResultado()
   const orcamento = useOrcamento()
 
@@ -84,6 +93,24 @@ export default function PainelPropriedades() {
             aoMudar={(v) => atualizarNo(no.id, { cotaTerreno: v })}
           />
         </Linha>
+        {(no.cotaOrigem || projeto.base) && (
+          <p className="origem-cota">
+            {no.cotaOrigem === 'curvas'
+              ? 'Cota interpolada nas curvas de nível.'
+              : no.cotaOrigem === 'pontos'
+                ? 'Cota do ponto cotado mais próximo.'
+                : no.cotaOrigem === 'relevo'
+                  ? 'Cota estimada pelo relevo de satélite (precisão de metros).'
+                  : no.cotaOrigem === 'manual'
+                    ? 'Cota digitada.'
+                    : ''}{' '}
+            {projeto.base && (
+              <button className="link-btn" onClick={() => calcularCotaNo(no.id)}>
+                Calcular pela topografia
+              </button>
+            )}
+          </p>
+        )}
         <Linha rotulo="Vazão pontual início (l/s)">
           <CampoNumero valor={no.vazaoPontualInicio} aoMudar={(v) => atualizarNo(no.id, { vazaoPontualInicio: v ?? 0 })} />
         </Linha>

@@ -671,3 +671,67 @@ legend {
   flex-wrap: wrap;
   align-items: center;
 }
+
+/* ---------- base topográfica e diálogos ---------- */
+.painel-base {
+  position: absolute;
+  left: 10px;
+  bottom: 40px;
+  background: #fff;
+  border-radius: var(--raio);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  z-index: 2;
+  width: 250px;
+  font-size: 13px;
+}
+.painel-base .titulo {
+  width: 100%;
+  border: none;
+  text-align: left;
+  font-weight: 600;
+}
+.painel-base .conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 10px 10px;
+}
+.painel-base .linha {
+  grid-template-columns: 1fr 80px;
+  margin: 0;
+}
+.painel-base .radio {
+  margin: 0;
+}
+.origem-cota {
+  margin: -2px 0 8px;
+  font-size: 12px;
+  color: var(--texto-2);
+}
+.link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--primaria-escura);
+  text-decoration: underline;
+  font-size: 12px;
+}
+.erro-msg {
+  background: #fff0f0;
+  border-left: 3px solid var(--erro);
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.modal.pequeno {
+  width: min(480px, 100%);
+}
+.modal h3 {
+  font-size: 14px;
+  margin: 14px 0 6px;
+}
+.tabela.camadas td.esq {
+  text-align: left;
+}
+.tabela.camadas {
+  width: 100%;
+}

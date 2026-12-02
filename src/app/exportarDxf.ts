@@ -1,0 +1,167 @@
+import type { ResultadoCalculo } from '../engine'
+import { EscritorDxf } from './dxfEscrita'
+import type { Perfil } from './perfil'
+import { passoEscala } from './perfil'
+import type { Projeto } from './store'
+
+const br = (v: number, casas = 2) => v.toFixed(casas).replace('.', ',')
+
+export interface OpcoesPlanta {
+  /** denominador da escala de impressão (1:escala) */
+  escala: number
+  curvas: boolean
+  ruas: boolean
+  pontos: boolean
+}
+
+/** Planta da rede em coordenadas UTM, com textos dimensionados para a escala. */
+export function dxfPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlanta): Blob {
+  const w = new EscritorDxf()
+  const h = 0.002 * op.escala // altura de texto: 2 mm no papel
+  const rPV = 0.0012 * op.escala
+  w.camada('ESG-REDE', 5).camada('ESG-PV', 7).camada('ESG-SETA', 1).camada('ESG-TXT-TRECHO', 3).camada('ESG-TXT-PV', 6)
+
+  const base = p.base
+  if (base && op.curvas && base.curvas.length) {
+    w.camada('BASE-CURVAS', 9).camada('BASE-CURVAS-MESTRAS', 30)
+    for (const c of base.curvas) w.polilinha(Math.round(c.z) % 5 === 0 && Number.isInteger(c.z) ? 'BASE-CURVAS-MESTRAS' : 'BASE-CURVAS', c.pts, c.z)
+  }
+  if (base && op.ruas && base.ruas.length) {
+    w.camada('BASE-RUAS', 8)
+    for (const r of base.ruas) w.polilinha('BASE-RUAS', r)
+  }
+  if (base && op.pontos && base.pontos.length) {
+    w.camada('BASE-PONTOS', 2)
+    for (const pt of base.pontos) {
+      w.ponto('BASE-PONTOS', pt.x, pt.y, pt.z)
+      w.texto('BASE-PONTOS', pt.x + h * 0.3, pt.y + h * 0.3, h * 0.7, br(pt.z, 2))
+    }
+  }
+
+  const nos = new Map(p.rede.nos.map((n) => [n.id, n]))
+  const resT = new Map(res.trechos.map((t) => [t.trechoId, t]))
+  const resN = new Map(res.nos.map((n) => [n.noId, n]))
+
+  for (const t of p.rede.trechos) {
+    const a = nos.get(t.noMontante)
+    const b = nos.get(t.noJusante)
+    if (!a || !b) continue
+    const L = Math.hypot(b.x - a.x, b.y - a.y)
+    if (L < 1e-6) continue
+    const ux = (b.x - a.x) / L
+    const uy = (b.y - a.y) / L
+    // linha do coletor entre as bordas dos PVs
+    w.linha('ESG-REDE', a.x + ux * rPV, a.y + uy * rPV, b.x - ux * rPV, b.y - uy * rPV)
+    // seta de sentido do escoamento
+    const mx = a.x + (b.x - a.x) * 0.5
+    const my = a.y + (b.y - a.y) * 0.5
+    const s = h * 1.2
+    w.solido('ESG-SETA', [mx + ux * s, my + uy * s], [mx - ux * s * 0.6 - uy * s * 0.5, my - uy * s * 0.6 + ux * s * 0.5], [mx - ux * s * 0.6 + uy * s * 0.5, my - uy * s * 0.6 - ux * s * 0.5])
+    // texto ao longo do trecho, sempre legível
+    let ang = (Math.atan2(uy, ux) * 180) / Math.PI
+    let nx = -uy
+    let ny = ux
+    if (ang > 90 || ang < -90) {
+      ang += 180
+      nx = uy
+      ny = -ux
+    }
+    const r = resT.get(t.id)
+    const txt = r ? `${t.nome}  DN${r.diametro}  L=${br(r.extensao)}  i=${br(r.declividade, 4)}` : t.nome
+    w.texto('ESG-TXT-TRECHO', mx + nx * h * 0.9, my + ny * h * 0.9, h, txt, ang, 1, 0)
+  }
+
+  for (const n of p.rede.nos) {
+    w.circulo('ESG-PV', n.x, n.y, rPV)
+    const r = resN.get(n.id)
+    const linhas = [`${r?.tipoSugerido ?? n.tipo} ${n.nome}`]
+    if (n.cotaTerreno != null) linhas.push(`CT ${br(n.cotaTerreno, 3)}`)
+    if (r) linhas.push(`CF ${br(r.cotaFundo, 3)}`, `h=${br(r.profundidade)}`)
+    linhas.forEach((l, i) => w.texto('ESG-TXT-PV', n.x + rPV * 1.6, n.y + rPV - i * h * 1.4, h * (i ? 0.85 : 1), l))
+  }
+  return w.gerar()
+}
+
+export interface OpcoesPerfil {
+  escalaH: number
+  escalaV: number
+  titulo: string
+}
+
+/**
+ * Perfil longitudinal: X em metros reais (escala horizontal), Y exagerado
+ * pela razão escalaH/escalaV, com a tabela de dados (guitarra) embaixo.
+ */
+export function dxfPerfil(perf: Perfil, op: OpcoesPerfil): Blob {
+  const w = new EscritorDxf()
+  w.camada('PERFIL-GRADE', 8).camada('PERFIL-TERRENO', 32).camada('PERFIL-TUBO', 5).camada('PERFIL-LAMINA', 4)
+  w.camada('PERFIL-PV', 7).camada('PERFIL-TEXTO', 7).camada('PERFIL-GUITARRA', 8)
+  const k = op.escalaH / op.escalaV
+  const h = 0.0025 * op.escalaH
+  const { pontos, segmentos, extensao } = perf
+
+  const cotas = pontos.flatMap((p) => [p.cotaTerreno, p.cotaFundo])
+  const passo = passoEscala(Math.max(...cotas) - Math.min(...cotas) + 2, 8)
+  const yMin = Math.floor((Math.min(...cotas) - 0.5) / passo) * passo
+  const yMax = Math.ceil((Math.max(...cotas) + 0.5) / passo) * passo
+  const Y = (c: number) => (c - yMin) * k
+
+  // grade de cotas
+  for (let c = yMin; c <= yMax + 1e-9; c += passo) {
+    w.linha('PERFIL-GRADE', 0, Y(c), extensao, Y(c))
+    w.texto('PERFIL-TEXTO', -h * 0.6, Y(c), h * 0.8, br(c, passo < 1 ? 1 : 0), 0, 2, 2)
+  }
+  w.linha('PERFIL-GRADE', 0, 0, 0, Y(yMax))
+  w.texto('PERFIL-TEXTO', 0, Y(yMax) + h * 2.5, h * 1.4, op.titulo)
+  w.texto('PERFIL-TEXTO', 0, Y(yMax) + h, h * 0.8, `Escalas: H 1:${op.escalaH}  V 1:${op.escalaV}`)
+
+  w.polilinha('PERFIL-TERRENO', pontos.map((p) => [p.x, Y(p.cotaTerreno)]))
+  for (const s of segmentos) {
+    const D = s.r.diametro / 1000
+    const cm = s.r.cotaColetorMontante
+    const cj = s.r.cotaColetorJusante
+    w.linha('PERFIL-TUBO', s.x0, Y(cm), s.x1, Y(cj))
+    w.linha('PERFIL-TUBO', s.x0, Y(cm + D), s.x1, Y(cj + D))
+    if (s.r.laminaFim != null) w.linha('PERFIL-LAMINA', s.x0, Y(cm + s.r.laminaFim * D), s.x1, Y(cj + s.r.laminaFim * D))
+  }
+  const lPV = 0.003 * op.escalaH
+  for (const p of pontos) {
+    w.polilinha('PERFIL-PV', [[p.x - lPV / 2, Y(p.cotaFundo)], [p.x + lPV / 2, Y(p.cotaFundo)], [p.x + lPV / 2, Y(p.cotaTerreno)], [p.x - lPV / 2, Y(p.cotaTerreno)]], 0, true)
+    w.texto('PERFIL-TEXTO', p.x, Y(p.cotaTerreno) + h * 0.8, h, p.nome, 0, 1, 0)
+  }
+
+  // guitarra
+  const rotulos = ['PV', 'Cota do terreno', 'Cota do coletor', 'Profundidade', 'Extensão (m)', 'Declividade (m/m)', 'DN (mm)']
+  const alt = h * 7
+  const topo = -h * 2
+  const xRot = -h * 16
+  rotulos.forEach((r, i) => {
+    const y0 = topo - i * alt
+    w.linha('PERFIL-GUITARRA', xRot, y0, extensao, y0)
+    w.texto('PERFIL-TEXTO', xRot + h * 0.5, y0 - alt / 2, h * 0.9, r, 0, 0, 2)
+  })
+  const yFim = topo - rotulos.length * alt
+  w.linha('PERFIL-GUITARRA', xRot, yFim, extensao, yFim)
+  w.linha('PERFIL-GUITARRA', xRot, topo, xRot, yFim)
+  w.linha('PERFIL-GUITARRA', 0, topo, 0, yFim)
+  for (const p of pontos) {
+    w.linha('PERFIL-GUITARRA', p.x, topo, p.x, topo - 4 * alt)
+    const vert = (linha: number, t: string) => w.texto('PERFIL-TEXTO', p.x - h * 0.3, topo - (linha + 1) * alt + h * 0.4, h * 0.85, t, 90)
+    const cot =
+      p.cotaChegada != null && p.cotaSaida != null && Math.abs(p.cotaChegada - p.cotaSaida) > 0.0005
+        ? `${br(p.cotaChegada, 3)}/${br(p.cotaSaida, 3)}`
+        : br(p.cotaSaida ?? p.cotaChegada ?? p.cotaFundo, 3)
+    vert(0, `${p.nome} ${p.tipo}`)
+    vert(1, br(p.cotaTerreno, 3))
+    vert(2, cot)
+    vert(3, br(p.cotaTerreno - p.cotaFundo))
+  }
+  for (const s of segmentos) {
+    w.linha('PERFIL-GUITARRA', s.x1, topo - 4 * alt, s.x1, yFim)
+    const cx = (s.x0 + s.x1) / 2
+    ;[br(s.r.extensao), br(s.r.declividade, 5), String(s.r.diametro)].forEach((t, i) =>
+      w.texto('PERFIL-TEXTO', cx, topo - (4 + i) * alt - alt / 2, h * 0.85, t, 0, 1, 2),
+    )
+  }
+  return w.gerar()
+}
