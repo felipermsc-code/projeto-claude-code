@@ -1,4 +1,4 @@
-import type { ResultadoCalculo } from '../engine'
+import type { ResultadoCalculo, ValaTrecho } from '../engine'
 import { EscritorDxf } from './dxfEscrita'
 import type { Perfil } from './perfil'
 import { passoEscala } from './perfil'
@@ -187,5 +187,106 @@ export function dxfPerfil(perf: Perfil, op: OpcoesPerfil): Blob {
       w.texto('PERFIL-TEXTO', cx, topo - (4 + i) * alt - alt / 2, h * 0.85, t, 0, 1, 2),
     )
   }
+  return w.gerar()
+}
+
+export interface OpcoesEscavacaoDxf {
+  escala: number
+  titulo: string
+  criterioTexto: string
+  ruas: boolean
+}
+
+/**
+ * Planta de escavação: eixo, contorno da vala, limites para depósito do
+ * material escavado (tracejados), textos por trecho e quadro-resumo.
+ */
+export function dxfEscavacao(p: Projeto, plano: ValaTrecho[], op: OpcoesEscavacaoDxf): Blob {
+  const w = new EscritorDxf()
+  w.escalaTracejado = op.escala / 500
+  const h = 0.002 * op.escala
+  w.camada('ESC-EIXO', 5).camada('ESC-VALA', 1).camada('ESC-LIMITE-MATERIAL', 30).camada('ESC-PV', 7).camada('ESC-TEXTO', 7).camada('ESC-QUADRO', 8)
+  if (op.ruas && p.base?.ruas.length) {
+    w.camada('BASE-RUAS', 8)
+    for (const r of p.base.ruas) w.polilinha('BASE-RUAS', r)
+  }
+  const nos = new Map(p.rede.nos.map((n) => [n.id, n]))
+  const trechos = new Map(p.rede.trechos.map((t) => [t.id, t]))
+  const NOMES: Record<string, string> = {
+    sem: 'sem escoramento',
+    'blindagem-leve': 'blindagem leve',
+    pontalete: 'pontaleteamento',
+    descontinuo: 'descontínuo de madeira',
+    continuo: 'contínuo de madeira',
+    'blindagem-pesada': 'blindagem pesada',
+    'estaca-prancha': 'estaca-prancha',
+  }
+  for (const v of plano) {
+    const t = trechos.get(v.trechoId)!
+    const a = nos.get(t.noMontante)!
+    const b = nos.get(t.noJusante)!
+    w.linha('ESC-EIXO', a.x, a.y, b.x, b.y)
+    w.polilinha('ESC-VALA', v.contorno, 0, true)
+    w.linha('ESC-LIMITE-MATERIAL', v.limiteEsq[0][0], v.limiteEsq[0][1], v.limiteEsq[1][0], v.limiteEsq[1][1], true)
+    w.linha('ESC-LIMITE-MATERIAL', v.limiteDir[0][0], v.limiteDir[0][1], v.limiteDir[1][0], v.limiteDir[1][1], true)
+    const L = Math.hypot(b.x - a.x, b.y - a.y) || 1
+    let ang = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+    let s = 1
+    if (ang > 90 || ang < -90) {
+      ang += 180
+      s = -1
+    }
+    const nx = (-(b.y - a.y) / L) * s
+    const ny = ((b.x - a.x) / L) * s
+    const mx = (a.x + b.x) / 2
+    const my = (a.y + b.y) / 2
+    const k = v.larguraVala / 2 + h * 0.5
+    w.texto('ESC-TEXTO', mx + nx * k, my + ny * k, h * 0.9, `${t.nome}: vala ${br(v.larguraVala)} m · prof. ${br(v.profMontante)}–${br(v.profJusante)} m · ${NOMES[v.escoramento]}`, ang, 1, 0)
+    const kd = v.larguraVala / 2 + v.distanciaBotaFora + h * 0.4
+    w.texto('ESC-TEXTO', mx + nx * kd, my + ny * kd, h * 0.75, `material escavado a mais de ${br(v.distanciaBotaFora)} m da borda`, ang, 1, 0)
+  }
+  for (const n of p.rede.nos) {
+    w.circulo('ESC-PV', n.x, n.y, 0.6)
+    w.texto('ESC-TEXTO', n.x + 0.9, n.y + 0.9, h * 0.8, n.nome)
+  }
+
+  // quadro-resumo à direita do desenho
+  const xs = p.rede.nos.map((n) => n.x)
+  const ys = p.rede.nos.map((n) => n.y)
+  const x0 = Math.max(...xs) + 15 * h
+  let y = Math.max(...ys)
+  const cols = ['Trecho', 'Ext. (m)', 'DN', 'Solo', 'Prof. mont/jus (m)', 'Largura (m)', 'Escoramento', 'Dist. material (m)', 'Volume (m³)']
+  const larg = [10, 9, 6, 8, 16, 10, 22, 15, 11].map((c) => c * h * 0.9)
+  const linha = (vals: string[], neg = false) => {
+    let x = x0
+    vals.forEach((v, i) => {
+      w.texto('ESC-QUADRO', x + h * 0.3, y - h * 1.2, h * (neg ? 0.85 : 0.8), v)
+      x += larg[i]
+    })
+    w.linha('ESC-QUADRO', x0, y - h * 1.8, x, y - h * 1.8)
+    y -= h * 1.8
+  }
+  w.texto('ESC-QUADRO', x0, y + h * 2.6, h * 1.4, op.titulo)
+  w.texto('ESC-QUADRO', x0, y + h * 0.8, h * 0.8, op.criterioTexto)
+  w.linha('ESC-QUADRO', x0, y, x0 + larg.reduce((a, b) => a + b, 0), y)
+  linha(cols, true)
+  for (const v of plano)
+    linha([
+      trechos.get(v.trechoId)!.nome + (v.existente ? ' (exist.)' : ''),
+      br(v.extensao),
+      String(v.diametro),
+      v.solo,
+      `${br(v.profMontante)}/${br(v.profJusante)}`,
+      br(v.larguraVala),
+      NOMES[v.escoramento],
+      br(v.distanciaBotaFora),
+      br(v.volume),
+    ])
+  const notas = [
+    'Larguras de vala e escoramento: tabela de solos da CORSAN (Caderno de Encargos, Cap. 04), por DN, profundidade e solo.',
+    'NR-18: escavações com mais de 1,25 m de profundidade devem ter estabilidade garantida (escoramento ou talude).',
+    'Linha tracejada: limite mínimo para depósito do material escavado.',
+  ]
+  notas.forEach((t, i) => w.texto('ESC-QUADRO', x0, y - h * (1.6 + i * 1.3), h * 0.75, t))
   return w.gerar()
 }

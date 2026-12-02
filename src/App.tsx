@@ -4,6 +4,7 @@ import DialogoExportarDxf from './app/DialogoExportarDxf'
 import DialogoImportarDxf from './app/DialogoImportarDxf'
 import DialogoParametros from './app/DialogoParametros'
 import BancoCustosView from './app/BancoCustos'
+import Escavacao from './app/Escavacao'
 import MapView from './app/MapView'
 import Orcamento from './app/Orcamento'
 import Perfil from './app/Perfil'
@@ -21,6 +22,7 @@ const ABAS: [Aba, string][] = [
   ['trechos', 'Trechos'],
   ['resultados', 'Resultados'],
   ['perfil', 'Perfil'],
+  ['escavacao', 'Escavação'],
   ['orcamento', 'Orçamento'],
   ['banco', 'Banco de custos'],
   ['observacoes', 'Observações'],
@@ -206,6 +208,7 @@ export default function App() {
           {aba === 'trechos' && <PlanilhaTrechos />}
           {aba === 'resultados' && <PlanilhaResultados />}
           {aba === 'perfil' && <Perfil />}
+          {aba === 'escavacao' && <Escavacao />}
           {aba === 'orcamento' && <Orcamento />}
           {aba === 'banco' && <BancoCustosView />}
           {aba === 'observacoes' && <PlanilhaObservacoes />}

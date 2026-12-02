@@ -99,6 +99,10 @@ export const BANCO_PADRAO: BancoCustos = {
     { id: 'continuo', nome: 'Contínuo', classe: 'descontinuo', profMin: 3, profMax: 4, custo: 45 },
     { id: 'especial', nome: 'Especial', classe: 'especial', profMin: 4, profMax: 6, custo: 70 },
     { id: 'metalico', nome: 'Metálico-madeira', classe: 'metalico', profMin: 6, profMax: 99, custo: 120 },
+    // tipos da tabela da CORSAN (usados quando o critério de vala é CORSAN)
+    { id: 'blindagem-leve', nome: 'Blindagem leve', classe: 'descontinuo', profMin: 1.26, profMax: 1.99, custo: 35 },
+    { id: 'blindagem-pesada', nome: 'Blindagem pesada', classe: 'especial', profMin: 3, profMax: 5.99, custo: 80 },
+    { id: 'estaca-prancha', nome: 'Estaca-prancha', classe: 'metalico', profMin: 6, profMax: 99, custo: 150 },
   ],
   escavacao: [45, 55, 70, 90],
   reaterro: 35,
@@ -107,4 +111,7 @@ export const BANCO_PADRAO: BancoCustos = {
   escoramentoAutomatico: true,
   escoramentoPadraoId: 'sem',
   aterroCompactadoPadrao: false,
+  criterioVala: 'manual',
+  soloPadrao: 'argila',
+  criterioBotaFora: 'nr18',
 }

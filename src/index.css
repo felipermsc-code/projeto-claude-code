@@ -742,3 +742,9 @@ legend {
 .pad-cel {
   padding: 0 8px;
 }
+
+button.ativo-toggle {
+  background: #fff1e6;
+  border-color: #e8590c;
+  color: #a33e00;
+}

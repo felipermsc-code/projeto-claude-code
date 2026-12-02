@@ -6,6 +6,8 @@
 export class EscritorDxf {
   private camadas = new Map<string, number>()
   private ents: string[] = []
+  /** escala do tracejado (LTSCALE) */
+  escalaTracejado = 1
 
   camada(nome: string, cor: number) {
     this.camadas.set(nome, cor)
@@ -19,8 +21,10 @@ export class EscritorDxf {
     }
   }
 
-  linha(c: string, x1: number, y1: number, x2: number, y2: number) {
-    this.g(0, 'LINE', 8, c, 10, x1, 20, y1, 30, 0, 11, x2, 21, y2, 31, 0)
+  linha(c: string, x1: number, y1: number, x2: number, y2: number, tracejada = false) {
+    this.g(0, 'LINE', 8, c)
+    if (tracejada) this.g(6, 'DASHED')
+    this.g(10, x1, 20, y1, 30, 0, 11, x2, 21, y2, 31, 0)
   }
 
   polilinha(c: string, pts: [number, number][], z = 0, fechada = false) {
@@ -53,9 +57,11 @@ export class EscritorDxf {
   gerar(): Blob {
     const l: string[] = []
     const p = (...xs: (string | number)[]) => xs.forEach((x) => l.push(String(x)))
-    p(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 9, '$DWGCODEPAGE', 3, 'ANSI_1252', 9, '$INSUNITS', 70, 6, 0, 'ENDSEC')
-    p(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LTYPE', 70, 1)
-    p(0, 'LTYPE', 2, 'CONTINUOUS', 70, 0, 3, 'Solid line', 72, 65, 73, 0, 40, '0.0', 0, 'ENDTAB')
+    p(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 9, '$DWGCODEPAGE', 3, 'ANSI_1252', 9, '$INSUNITS', 70, 6)
+    p(9, '$LTSCALE', 40, fmtNum(this.escalaTracejado), 0, 'ENDSEC')
+    p(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LTYPE', 70, 2)
+    p(0, 'LTYPE', 2, 'CONTINUOUS', 70, 0, 3, 'Solid line', 72, 65, 73, 0, 40, '0.0')
+    p(0, 'LTYPE', 2, 'DASHED', 70, 0, 3, '__ __ __', 72, 65, 73, 2, 40, '2.0', 49, '1.25', 49, '-0.75', 0, 'ENDTAB')
     p(0, 'TABLE', 2, 'LAYER', 70, this.camadas.size)
     for (const [nome, cor] of this.camadas) p(0, 'LAYER', 2, nome, 70, 0, 62, cor, 6, 'CONTINUOUS')
     p(0, 'ENDTAB', 0, 'TABLE', 2, 'STYLE', 70, 1, 0, 'STYLE', 2, 'STANDARD', 70, 0, 40, '0.0', 41, '1.0', 50, '0.0', 71, 0, 42, '2.5', 3, 'txt', 4, '', 0, 'ENDTAB')

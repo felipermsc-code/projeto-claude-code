@@ -4,6 +4,7 @@
  * Vala prismática de largura constante por trecho e profundidade variando
  * linearmente entre os PVs (profundidade do coletor + berço).
  */
+import { escoramentoCorsan, larguraCorsan, type CriterioBotaFora, type TipoSolo } from './escavacao'
 import type { Material, Rede, ResultadoCalculo } from './tipos'
 
 export type TabelaVala = 'pvc' | 'concreto' | 'ceramico'
@@ -64,6 +65,10 @@ export interface BancoCustos {
   /** escoramento usado quando o automático está desligado */
   escoramentoPadraoId: string
   aterroCompactadoPadrao: boolean
+  /** larguras de vala: tabelas do manual (material × escoramento) ou tabela de solos da CORSAN */
+  criterioVala: 'manual' | 'corsan'
+  soloPadrao: TipoSolo
+  criterioBotaFora: CriterioBotaFora
 }
 
 /** Fator de empolamento aplicado ao reaterro compactado. */
@@ -233,13 +238,25 @@ export function orcar(
     const h0 = r.profundidadeValaMontante
     const h1 = r.profundidadeValaJusante
     const hMed = (h0 + h1) / 2
+    const corsan = banco.criterioVala === 'corsan'
+    const hMax = Math.max(h0, h1)
+    const escCorsan = corsan ? escoramentoCorsan(hMax, t.tipoSolo ?? banco.soloPadrao) : null
     const e =
       (t.escoramentoId && esc.get(t.escoramentoId)) ||
-      (banco.escoramentoAutomatico ? escoramentoAutomatico(banco, Math.max(h0, h1)) : esc.get(banco.escoramentoPadraoId)) ||
+      (banco.escoramentoAutomatico
+        ? escCorsan
+          ? esc.get(escCorsan)
+          : escoramentoAutomatico(banco, hMax)
+        : esc.get(banco.escoramentoPadraoId)) ||
       banco.escoramentos[0]
+    if (escCorsan && banco.escoramentoAutomatico && !t.escoramentoId && !esc.get(escCorsan))
+      avisos.push(`Escoramento "${escCorsan}" da tabela CORSAN não está no banco de custos (sem custo)`)
     const p = (t.pavimentoId && pav.get(t.pavimentoId)) || pav.get(banco.pavimentoPadraoId) || banco.pavimentos[0]
     const pt = precoTubo(r.materialId, r.diametro)
-    const B = Math.max(larguraVala(tabelaDoMaterial(mats.get(r.materialId)), r.diametro, hMed, e?.classe ?? 'sem'), pt?.larguraMinima ?? 0)
+    const larg = escCorsan ? larguraCorsan(r.diametro, hMax, escCorsan) : null
+    const B = larg
+      ? larg.vala
+      : Math.max(larguraVala(tabelaDoMaterial(mats.get(r.materialId)), r.diametro, hMed, e?.classe ?? 'sem'), pt?.larguraMinima ?? 0)
     const faixas = volumesPorFaixa(L, B, h0, h1)
     const escavacao = faixas.reduce((a, b) => a + b, 0)
     const D = r.diametro / 1000
@@ -247,7 +264,7 @@ export function orcar(
     const compactado = t.aterroCompactado ?? banco.aterroCompactadoPadrao
     const reaterro = Math.max(0, escavacao - volumeTubo) * (compactado ? EMPOLAMENTO_COMPACTADO : 1)
     const areaEscoramento = 2 * L * hMed
-    const areaPavimento = B * L
+    const areaPavimento = (larg ? larg.pavimento : B) * L
     if (!pt) avisos.push(`Sem preço para tubo ${mats.get(r.materialId)?.nome ?? r.materialId} DN ${r.diametro}`)
     const custoDireto =
       faixas.reduce((s, v, i) => s + v * banco.escavacao[i], 0) +

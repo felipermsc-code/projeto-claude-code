@@ -29,7 +29,7 @@ export interface Projeto {
 }
 
 export type Ferramenta = 'selecionar' | 'tracar'
-export type Aba = 'mapa' | 'nos' | 'trechos' | 'resultados' | 'perfil' | 'orcamento' | 'banco' | 'observacoes'
+export type Aba = 'mapa' | 'nos' | 'trechos' | 'resultados' | 'perfil' | 'escavacao' | 'orcamento' | 'banco' | 'observacoes'
 export type Selecao = { tipo: 'no' | 'trecho'; id: string } | null
 
 const LIMITE_HISTORICO = 100
@@ -67,7 +67,15 @@ export function normalizar(p: Partial<Projeto>): Projeto {
     rede: p.rede ?? base.rede,
     parametros: { ...base.parametros, ...(p.parametros ?? {}) },
     materiais: p.materiais?.length ? p.materiais : base.materiais,
-    banco: { ...base.banco, ...(p.banco ?? {}) },
+    banco: {
+      ...base.banco,
+      ...(p.banco ?? {}),
+      // acrescenta escoramentos padrão que não existiam em versões anteriores
+      escoramentos: [
+        ...(p.banco?.escoramentos ?? base.banco.escoramentos),
+        ...base.banco.escoramentos.filter((e) => p.banco?.escoramentos && !p.banco.escoramentos.some((x) => x.id === e.id)),
+      ],
+    },
   }
 }
 

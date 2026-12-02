@@ -1,6 +1,7 @@
 import type { AjusteRugosidade } from './hidraulica'
 import type { TabelaVala } from './quantitativos'
 import type { OrigemCota } from './topografia'
+import type { TipoSolo } from './escavacao'
 
 /** Nó da rede (PV, TL, TIL, CP...). Coordenadas planas em metros (UTM ou arbitrárias). */
 export interface No {
@@ -47,6 +48,8 @@ export interface Trecho {
   recobrimentoMinimo?: number | null
   /** sobrescreve a profundidade máxima global (m) */
   profundidadeMaxima?: number | null
+  /** tipo de solo do trecho (ausente = padrão do projeto) */
+  tipoSolo?: TipoSolo | null
   // quantitativos (null/ausente = padrão do banco de custos)
   pavimentoId?: string | null
   escoramentoId?: string | null

@@ -7,7 +7,7 @@ import { deUTM, type FusoUTM } from './geo'
 import PainelBase from './PainelBase'
 import { desenharRotulo, idRotulo, PREFIXO_ROTULO } from './rotuloPV'
 import { cotasPorRelevo } from './relevo'
-import { fmt, statusPorTrecho, useResultado } from './resultado'
+import { fmt, statusPorTrecho, usePlanoEscavacao, useResultado } from './resultado'
 import { useProjeto } from './store'
 
 const COR_STATUS = {
@@ -77,6 +77,8 @@ export default function MapView() {
   const ferramenta = useProjeto((s) => s.ferramenta)
   const tracandoDe = useProjeto((s) => s.tracandoDe)
   const resultado = useResultado()
+  const plano = usePlanoEscavacao()
+  const [mostrarValas, setMostrarValas] = useState(false)
   const berco = useProjeto((s) => s.projeto.parametros.alturaBerco)
   const carga = useProjeto((s) => s.carga)
   const base = useProjeto((s) => s.projeto.base)
@@ -147,6 +149,23 @@ export default function MapView() {
         minzoom: 17,
         layout: { 'text-field': ['get', 'rotulo'], 'text-font': ['Open Sans Semibold'], 'text-size': 10, 'text-offset': [0, 0.9] },
         paint: { 'text-color': '#2b8a3e', 'text-halo-color': '#fff', 'text-halo-width': 1.4 },
+      })
+      m.addSource('valas', { type: 'geojson', data: VAZIO })
+      m.addLayer({
+        id: 'valas-area',
+        type: 'fill',
+        source: 'valas',
+        filter: ['==', ['get', 'tipo'], 'vala'],
+        layout: { visibility: 'none' },
+        paint: { 'fill-color': '#e8590c', 'fill-opacity': 0.25 },
+      })
+      m.addLayer({
+        id: 'valas-limite',
+        type: 'line',
+        source: 'valas',
+        filter: ['==', ['get', 'tipo'], 'limite'],
+        layout: { visibility: 'none' },
+        paint: { 'line-color': '#e8590c', 'line-width': 1.4, 'line-dasharray': [3, 2] },
       })
       m.addSource('trechos', { type: 'geojson', data: VAZIO })
       m.addSource('nos', { type: 'geojson', data: VAZIO })
@@ -378,6 +397,27 @@ export default function MapView() {
     if (!tracandoDe) (m.getSource('guia') as GeoJSONSource).setData(VAZIO)
   }, [pronto, rede, resultado, selecao, tracandoDe, berco])
 
+  // planta de escavação → mapa
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || !pronto) return
+    const f = useProjeto.getState().projeto.fuso
+    const feats: GeoJSON.Feature[] = []
+    if (f && mostrarValas) {
+      const ll = ([x, y]: [number, number]) => {
+        const g = deUTM(f, x, y)
+        return [g.lon, g.lat]
+      }
+      for (const v of plano) {
+        feats.push({ type: 'Feature', properties: { tipo: 'vala' }, geometry: { type: 'Polygon', coordinates: [v.contorno.map(ll)] } })
+        for (const l of [v.limiteEsq, v.limiteDir])
+          feats.push({ type: 'Feature', properties: { tipo: 'limite' }, geometry: { type: 'LineString', coordinates: l.map(ll) } })
+      }
+    }
+    ;(m.getSource('valas') as GeoJSONSource).setData({ type: 'FeatureCollection', features: feats })
+    for (const id of ['valas-area', 'valas-limite']) m.setLayoutProperty(id, 'visibility', mostrarValas ? 'visible' : 'none')
+  }, [pronto, plano, mostrarValas])
+
   // base topográfica → mapa (convertida de UTM para graus uma vez por base)
   const baseGeo = useMemo(() => (base && fuso ? baseParaGeoJSON(base, fuso) : null), [base, fuso])
   useEffect(() => {
@@ -500,6 +540,15 @@ export default function MapView() {
         <button className="btn-sec" onClick={enquadrar} title="Ajustar a rede à tela">
           Ver rede inteira
         </button>
+        {rede.trechos.length > 0 && (
+          <button
+            className={mostrarValas ? 'ativo-toggle' : ''}
+            onClick={() => setMostrarValas(!mostrarValas)}
+            title="Mostrar a largura das valas e o limite para depósito do material escavado"
+          >
+            {mostrarValas ? 'Ocultar valas' : 'Mostrar valas'}
+          </button>
+        )}
         {!base && rede.nos.length > 0 && (
           <button onClick={cotasSatelite} disabled={buscandoRelevo} title="Estimativa preliminar das cotas dos PVs sem cota, por modelo digital de elevação">
             {buscandoRelevo ? 'Consultando relevo…' : 'Cotas por satélite'}
