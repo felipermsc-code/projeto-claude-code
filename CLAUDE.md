@@ -99,6 +99,10 @@ npm run build
   texto automático do motor (`ItemOrcamento.observacao`: espessuras,
   compactação, norma) e edição pelo usuário em `projeto.obsOrcamento`, por
   `chave` estável do item; apagar o texto volta ao automático. Vai no CSV.
+- Coluna **Cód. SINAPI** ao lado de Item: vem do banco de custos e, se
+  editada na planilha, grava no lugar de origem do banco
+  (`definirCodigoItem`, pela `chave`). Envoltória lateral e superior
+  compartilham o mesmo serviço (e código).
 - Tabela de solos da CORSAN (Caderno de Encargos, Cap. 04) mantida como alternativa.
 
 ### Formatos de CAD: somente DWG

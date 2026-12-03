@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dimensionar } from './dimensionamento'
 import { BANCO_PADRAO, MATERIAIS_PADRAO, PARAMETROS_PADRAO } from './padroes'
-import { camadasVala, escoramentoAutomatico, PREMISSAS_PADRAO, larguraVala, orcar, volumesPorFaixa } from './quantitativos'
+import { camadasVala, definirCodigoItem, escoramentoAutomatico, PREMISSAS_PADRAO, larguraVala, orcar, volumesPorFaixa } from './quantitativos'
 import type { No, Rede } from './tipos'
 
 const no = (id: string, x: number, cota: number): No => ({
@@ -117,6 +117,18 @@ describe('orçamento', () => {
   it('avisa tubo sem preço no banco', () => {
     const o3 = orcar(rede, res, MATERIAIS_PADRAO, { ...BANCO_PADRAO, tubos: [] })
     expect(o3.avisos[0]).toContain('Sem preço')
+  })
+
+  it('código SINAPI de cada item vem do banco e pode ser gravado pela planilha', () => {
+    let b = BANCO_PADRAO
+    for (const i of o.itens) b = definirCodigoItem(b, i.chave, `C-${i.chave}`)
+    const o5 = orcar(rede, res, MATERIAIS_PADRAO, { ...b, criterioVala: 'manual' })
+    for (const i of o5.itens) {
+      // envoltória lateral e superior compartilham o mesmo serviço do banco
+      const esperado = i.chave === 'envoltoria-lateral' ? 'C-envoltoria-superior' : `C-${i.chave}`
+      expect(i.codigo).toBe(esperado)
+    }
+    expect(o.itens.every((i) => i.codigo === '')).toBe(true)
   })
 
   it('sobrelargura informada nas premissas define o corte do pavimento', () => {

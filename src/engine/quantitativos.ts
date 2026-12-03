@@ -248,6 +248,8 @@ export interface ItemOrcamento {
   grupo: string
   /** identificador estável do item (para as observações editadas pelo usuário) */
   chave: string
+  /** código SINAPI do serviço no banco de custos ('' se não informado) */
+  codigo: string
   descricao: string
   /** observação automática (critérios e premissas) */
   observacao: string
@@ -472,9 +474,9 @@ export function orcar(
 
   // ---------- planilha orçamentária ----------
   const itens: ItemOrcamento[] = []
-  const item = (grupo: string, chave: string, descricao: string, quantidade: number, unidade: string, custoUnitario: number, observacao = '') => {
+  const item = (grupo: string, chave: string, descricao: string, quantidade: number, unidade: string, custoUnitario: number, observacao = '', codigo?: string | null) => {
     if (quantidade <= 1e-9) return
-    itens.push({ grupo, chave, descricao, quantidade, unidade, custoUnitario, total: quantidade * custoUnitario, observacao })
+    itens.push({ grupo, chave, codigo: codigo?.trim() || '', descricao, quantidade, unidade, custoUnitario, total: quantidade * custoUnitario, observacao })
   }
   const cm = (m: number) => `${Math.round(m * 100)} cm`
   const pct = (f: number) => `${Math.round(f * 100)}%`
@@ -491,8 +493,8 @@ export function orcar(
     const pt = precoTubo(mid, d)
     const nome = `${mats.get(mid)?.nome ?? mid} DN ${d}`
     const obs = 'Extensão real (inclinada) dos trechos'
-    item('Tubulação', `tubo-forn|${mid}|${d}`, `Fornecimento de tubo ${nome}`, L, 'm', pt?.fornecimento ?? 0, obs)
-    item('Tubulação', `tubo-assent|${mid}|${d}`, `Assentamento de tubo ${nome}`, L, 'm', pt?.assentamento ?? 0, obs)
+    item('Tubulação', `tubo-forn|${mid}|${d}`, `Fornecimento de tubo ${nome}`, L, 'm', pt?.fornecimento ?? 0, obs, pt?.codigoFornecimento)
+    item('Tubulação', `tubo-assent|${mid}|${d}`, `Assentamento de tubo ${nome}`, L, 'm', pt?.assentamento ?? 0, obs, pt?.codigoAssentamento)
   }
 
   const pvs = new Map<string, { n: number; prof: number }>()
@@ -506,17 +508,17 @@ export function orcar(
   for (const [sigla, { n, prof }] of [...pvs].sort()) {
     const tipo = banco.pvs.find((p) => p.sigla === sigla)
     if (!tipo) avisos.push(`Tipo de PV ${sigla} sem custo no banco`)
-    item('Poços de visita e similares', `pv|${sigla}`, `${tipo?.descricao ?? sigla} (${sigla})`, prof, 'm', tipo?.custoPorMetro ?? 0, `${n} un, profundidade média ${br2(prof / n)} m`)
+    item('Poços de visita e similares', `pv|${sigla}`, `${tipo?.descricao ?? sigla} (${sigla})`, prof, 'm', tipo?.custoPorMetro ?? 0, `${n} un, profundidade média ${br2(prof / n)} m`, tipo?.codigo)
   }
 
   const MT = 'Movimento de terra'
   FAIXAS_ESCAVACAO.forEach((f, i) =>
-    item(MT, `escavacao|${i}`, `Escavação de vala, profundidade ${f}`, qt.reduce((s, q) => s + q.escavacaoFaixas[i], 0), 'm³', banco.escavacao[i], 'Volume pela extensão horizontal; larguras da NBR 17015 (Tabela B.1)'),
+    item(MT, `escavacao|${i}`, `Escavação de vala, profundidade ${f}`, qt.reduce((s, q) => s + q.escavacaoFaixas[i], 0), 'm³', banco.escavacao[i], 'Volume pela extensão horizontal; larguras da NBR 17015 (Tabela B.1)', banco.codigosEscavacao?.[i]),
   )
   const soma = (f: (q: QuantTrecho) => number) => qt.reduce((s, q) => s + f(q), 0)
   const sv = (k: ServicoReaterro) => banco.servicos[k]?.preco ?? 0
-  item(MT, 'leito', 'Leito de assentamento', soma((q) => q.leito), 'm³', sv('leito'), `Material selecionado (Anexo E da NBR 17015), e = ${cm(alturaBerco)}, compactação controlada`)
-  item(MT, 'envoltoria-lateral', 'Envoltória lateral do tubo', soma((q) => q.envoltoriaLateral), 'm³', sv('envoltoria'), 'Material selecionado, compactação cuidadosa, sem deformar ou deslocar o tubo; descontado o volume do tubo')
+  item(MT, 'leito', 'Leito de assentamento', soma((q) => q.leito), 'm³', sv('leito'), `Material selecionado (Anexo E da NBR 17015), e = ${cm(alturaBerco)}, compactação controlada`, banco.servicos.leito?.codigo)
+  item(MT, 'envoltoria-lateral', 'Envoltória lateral do tubo', soma((q) => q.envoltoriaLateral), 'm³', sv('envoltoria'), 'Material selecionado, compactação cuidadosa, sem deformar ou deslocar o tubo; descontado o volume do tubo', banco.servicos.envoltoria?.codigo)
   item(
     MT,
     'envoltoria-superior',
@@ -525,27 +527,80 @@ export function orcar(
     'm³',
     sv('envoltoria'),
     `${cm(pr.camada1 + pr.camada2)} acima da geratriz superior, em camadas de ${cm(pr.camada1)} e ${cm(pr.camada2)}; compactação cuidadosa (manual ou adensamento hidráulico)`,
+    banco.servicos.envoltoria?.codigo,
   )
-  item(MT, 'reaterro', 'Reaterro final compactado', soma((q) => q.reaterro), 'm³', banco.reaterro, 'Camadas ≤ 20 cm, GC ≥ 95% do Proctor Normal (quando não especificado em projeto)')
-  item(MT, 'material-selecionado', 'Fornecimento de material selecionado para leito e envoltória', soma((q) => q.materialSelecionado), 'm³', sv('materialSelecionado'), `Solo escavado apto ao leito/envoltória: ${pct(pr.soloAptoEnvoltoria)}`)
-  item(MT, 'material-reaterro', 'Fornecimento de material para o reaterro final', soma((q) => q.materialReaterro), 'm³', sv('materialReaterro'), `Reaproveitamento do solo escavado: ${pct(pr.reaproveitamentoReaterro)}`)
-  item(MT, 'bota-fora', 'Carga, transporte e bota-fora do material excedente', soma((q) => q.botaFora), 'm³', sv('botaFora'), `Escavação menos o solo reaproveitado, com empolamento de ${pct(pr.empolamento - 1)}`)
+  item(MT, 'reaterro', 'Reaterro final compactado', soma((q) => q.reaterro), 'm³', banco.reaterro, 'Camadas ≤ 20 cm, GC ≥ 95% do Proctor Normal (quando não especificado em projeto)', banco.codigoReaterro)
+  item(MT, 'material-selecionado', 'Fornecimento de material selecionado para leito e envoltória', soma((q) => q.materialSelecionado), 'm³', sv('materialSelecionado'), `Solo escavado apto ao leito/envoltória: ${pct(pr.soloAptoEnvoltoria)}`, banco.servicos.materialSelecionado?.codigo)
+  item(MT, 'material-reaterro', 'Fornecimento de material para o reaterro final', soma((q) => q.materialReaterro), 'm³', sv('materialReaterro'), `Reaproveitamento do solo escavado: ${pct(pr.reaproveitamentoReaterro)}`, banco.servicos.materialReaterro?.codigo)
+  item(MT, 'bota-fora', 'Carga, transporte e bota-fora do material excedente', soma((q) => q.botaFora), 'm³', sv('botaFora'), `Escavação menos o solo reaproveitado, com empolamento de ${pct(pr.empolamento - 1)}`, banco.servicos.botaFora?.codigo)
 
   for (const e of banco.escoramentos) {
     const a = qt.filter((q) => q.escoramentoId === e.id).reduce((s, q) => s + q.areaEscoramento, 0)
-    if (e.custo > 0) item('Escoramento', `escoramento|${e.id}`, `Escoramento ${e.nome}`, a, 'm²', e.custo, 'Área das duas paredes da vala; obrigatório acima de 1,25 m (NR-18)')
+    if (e.custo > 0) item('Escoramento', `escoramento|${e.id}`, `Escoramento ${e.nome}`, a, 'm²', e.custo, 'Área das duas paredes da vala; obrigatório acima de 1,25 m (NR-18)', e.codigo)
   }
   const sobre = pr.sobrelarguraPavimento
   const obsCorte = `Largura da vala + ${sobre != null ? `${br2(sobre)} m` : '0,15 m (rua) / 0,10 m (passeio)'} por lado; ${pct(pr.fracaoPavimentada)} da extensão pavimentada`
   for (const p of banco.pavimentos) {
     const a = qt.filter((q) => q.pavimentoId === p.id).reduce((s, q) => s + q.areaPavimento, 0)
-    item('Pavimentação', `pav-retirada|${p.id}`, `Retirada de pavimento – ${p.nome}`, p.retirada > 0 ? a : 0, 'm²', p.retirada, obsCorte)
-    item('Pavimentação', `pav-recomp|${p.id}`, `Recomposição de pavimento – ${p.nome}`, p.recomposicao > 0 ? a : 0, 'm²', p.recomposicao, `${obsCorte}; espessura ${cm(pr.espessuraPavimento)}`)
+    item('Pavimentação', `pav-retirada|${p.id}`, `Retirada de pavimento – ${p.nome}`, p.retirada > 0 ? a : 0, 'm²', p.retirada, obsCorte, p.codigoRetirada)
+    item('Pavimentação', `pav-recomp|${p.id}`, `Recomposição de pavimento – ${p.nome}`, p.recomposicao > 0 ? a : 0, 'm²', p.recomposicao, `${obsCorte}; espessura ${cm(pr.espessuraPavimento)}`, p.codigoRecomposicao)
   }
-  item('Pavimentação', 'sub-base', 'Sub-base recomposta e compactada', soma((q) => q.subBase), 'm³', sv('subBase'), `e = ${cm(pr.espessuraSubBase)}, conforme a estrutura da via`)
-  item('Pavimentação', 'base', 'Base de brita graduada simples (BGS) recomposta e compactada', soma((q) => q.base), 'm³', sv('base'), `e = ${cm(pr.espessuraBase)}, ≥ 100% da densidade aparente máxima de laboratório`)
+  item('Pavimentação', 'sub-base', 'Sub-base recomposta e compactada', soma((q) => q.subBase), 'm³', sv('subBase'), `e = ${cm(pr.espessuraSubBase)}, conforme a estrutura da via`, banco.servicos.subBase?.codigo)
+  item('Pavimentação', 'base', 'Base de brita graduada simples (BGS) recomposta e compactada', soma((q) => q.base), 'm³', sv('base'), `e = ${cm(pr.espessuraBase)}, ≥ 100% da densidade aparente máxima de laboratório`, banco.servicos.base?.codigo)
 
   const custoDireto = itens.reduce((s, i) => s + i.total, 0)
   const bdi = (custoDireto * banco.bdi) / 100
   return { trechos: qt, itens, custoDireto, bdi, total: custoDireto + bdi, avisos: [...new Set(avisos)] }
+}
+
+/**
+ * Grava o código SINAPI de um item da planilha no lugar de origem do banco
+ * de custos (pela `chave` do item). Itens sem lugar no banco ficam como estão.
+ */
+export function definirCodigoItem(banco: BancoCustos, chave: string, codigo: string): BancoCustos {
+  const c = codigo.trim() || null
+  const [tipo, a, b] = chave.split('|')
+  const servico = (k: ServicoReaterro): BancoCustos => ({ ...banco, servicos: { ...banco.servicos, [k]: { ...banco.servicos[k], codigo: c } } })
+  const tubo = (campo: 'codigoFornecimento' | 'codigoAssentamento'): BancoCustos => {
+    const d = Number(b)
+    const existe = banco.tubos.some((t) => t.materialId === a && t.diametro === d)
+    const tubos = existe
+      ? banco.tubos.map((t) => (t.materialId === a && t.diametro === d ? { ...t, [campo]: c } : t))
+      : [...banco.tubos, { materialId: a, diametro: d, fornecimento: 0, assentamento: 0, [campo]: c }]
+    return { ...banco, tubos }
+  }
+  switch (tipo) {
+    case 'tubo-forn':
+      return tubo('codigoFornecimento')
+    case 'tubo-assent':
+      return tubo('codigoAssentamento')
+    case 'pv':
+      return { ...banco, pvs: banco.pvs.map((p) => (p.sigla === a ? { ...p, codigo: c } : p)) }
+    case 'escavacao':
+      return { ...banco, codigosEscavacao: [0, 1, 2, 3].map((i) => (i === Number(a) ? c : (banco.codigosEscavacao?.[i] ?? null))) }
+    case 'escoramento':
+      return { ...banco, escoramentos: banco.escoramentos.map((e) => (e.id === a ? { ...e, codigo: c } : e)) }
+    case 'pav-retirada':
+      return { ...banco, pavimentos: banco.pavimentos.map((p) => (p.id === a ? { ...p, codigoRetirada: c } : p)) }
+    case 'pav-recomp':
+      return { ...banco, pavimentos: banco.pavimentos.map((p) => (p.id === a ? { ...p, codigoRecomposicao: c } : p)) }
+    case 'reaterro':
+      return { ...banco, codigoReaterro: c }
+    case 'leito':
+      return servico('leito')
+    case 'envoltoria-lateral':
+    case 'envoltoria-superior':
+      return servico('envoltoria')
+    case 'material-selecionado':
+      return servico('materialSelecionado')
+    case 'material-reaterro':
+      return servico('materialReaterro')
+    case 'bota-fora':
+      return servico('botaFora')
+    case 'sub-base':
+      return servico('subBase')
+    case 'base':
+      return servico('base')
+  }
+  return banco
 }
