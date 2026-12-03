@@ -105,6 +105,11 @@ describe('orçamento', () => {
     expect(base.unidade).toBe('un')
   })
 
+  it('extensão real do trecho inclui a inclinação do tubo', () => {
+    for (const r of res.trechos) expect(r.extensaoReal).toBeCloseTo(Math.hypot(r.extensao, r.cotaColetorMontante - r.cotaColetorJusante), 9)
+    expect(res.trechos.some((r) => r.extensaoReal > r.extensao)).toBe(true)
+  })
+
   it('escavação: uma composição SINAPI por trecho pela profundidade média e largura', () => {
     const esc = o.itens.filter((i) => i.chave.startsWith('escavacao|'))
     expect(esc.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(o.trechos.reduce((s, q) => s + q.escavacao, 0), 6)

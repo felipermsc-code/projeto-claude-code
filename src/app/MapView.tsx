@@ -455,7 +455,7 @@ export default function MapView() {
           existente: !!t.existente,
           selecionado: selecao?.tipo === 'trecho' && selecao.id === t.id,
           rotulo: r
-            ? `${t.nome}  DN${r.diametro}  ${fmt(r.extensao, 1)} m  ${fmt(r.declividade, 4)}`
+            ? `${t.nome}  DN${r.diametro}  ${fmt(r.extensaoReal, 1)} m  ${fmt(r.declividade, 4)}`
             : t.nome,
         },
         geometry: { type: 'LineString', coordinates: [[a.lon, a.lat!], [b.lon, b.lat!]] },

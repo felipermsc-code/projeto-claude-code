@@ -21,7 +21,7 @@ export function gerarMemorial(p: Projeto, r: ResultadoCalculo, o: Orcamento): st
 
   // resumo por material e diâmetro
   const porDN = new Map<string, number>()
-  r.trechos.forEach((t) => porDN.set(`${mat(t.materialId)} DN ${t.diametro}`, (porDN.get(`${mat(t.materialId)} DN ${t.diametro}`) ?? 0) + t.extensao))
+  r.trechos.forEach((t) => porDN.set(`${mat(t.materialId)} DN ${t.diametro}`, (porDN.get(`${mat(t.materialId)} DN ${t.diametro}`) ?? 0) + t.extensaoReal))
   const tipos = new Map<string, number>()
   r.nos.forEach((n) => tipos.set(n.tipoSugerido, (tipos.get(n.tipoSugerido) ?? 0) + 1))
   const profs = r.nos.map((n) => n.profundidade)

@@ -136,7 +136,10 @@ export interface ResultadoTrecho {
   fracaoDerivacao: number
   /** número do coletor ao qual o trecho pertence (1 = principal) */
   coletor: number
+  /** extensão horizontal (em planta, base da declividade) (m) */
   extensao: number
+  /** comprimento real do tubo, com a inclinação (m) */
+  extensaoReal: number
   materialId: string
   diametro: number // mm
   declividade: number // m/m

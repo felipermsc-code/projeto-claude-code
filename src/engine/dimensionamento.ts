@@ -192,6 +192,7 @@ export function dimensionar(
       fracaoDerivacao: fr,
       coletor: topo.coletor.get(t.id) ?? 0,
       extensao: L,
+      extensaoReal: Math.hypot(L, sol.cm - sol.cj),
       materialId: mat.id,
       diametro: sol.D,
       declividade: sol.I,

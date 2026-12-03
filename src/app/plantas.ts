@@ -85,7 +85,7 @@ export function desenharPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlan
         mx - nx * h * 1.9,
         my - ny * h * 1.9,
         h * 0.85,
-        `L=${br(r.extensao)}m  i=${br(r.declividade, 4)}m/m`,
+        `L=${br(r.extensaoReal)}m  i=${br(r.declividade, 4)}m/m`,
         ang,
         1,
         0,

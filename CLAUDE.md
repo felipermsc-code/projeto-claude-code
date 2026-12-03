@@ -158,6 +158,8 @@ npm run build
   maiúsculas. O DWG grava `h × 0,716` (`ALTURA_MAIUSCULA_ARIAL`) para o texto
   sair na mesma proporção da tela.
 - Planta da rede: trecho com "nome - material DN" e "L=… i=…" (sem Qf, a pedido).
+  **L é o comprimento real do tubo, com a inclinação** (`ResultadoTrecho.extensaoReal`,
+  pedido do usuário); a declividade e o eixo do perfil usam a extensão horizontal.
 
 ### Exportação
 - DWG gerado com `@node-projects/acad-ts` (MIT), carregado sob demanda, no

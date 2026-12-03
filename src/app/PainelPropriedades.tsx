@@ -270,6 +270,7 @@ export default function PainelPropriedades() {
           <h3>Resultado · coletor {r.coletor}</h3>
           <div className="resumo">
             <Valor rotulo="Diâmetro" v={`DN ${r.diametro}`} />
+            <Valor rotulo="Extensão real (inclinada)" v={fmt(r.extensaoReal, 2)} un="m" />
             <Valor rotulo="Declividade" v={fmt(r.declividade, 5)} un="m/m" />
             <Valor rotulo="Decl. terreno" v={fmt(r.declividadeTerreno, 5)} un="m/m" />
             <Valor rotulo="Decl. mínima" v={fmt(r.declividadeMinima, 5)} un="m/m" />
