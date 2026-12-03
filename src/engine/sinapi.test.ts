@@ -52,8 +52,8 @@ describe('aplicação dos preços ao banco', () => {
     const banco = {
       ...BANCO_PADRAO,
       tubos: BANCO_PADRAO.tubos.map((t, i) => (i === 1 ? { ...t, codigoFornecimento: '9838' } : t)),
-      pvs: BANCO_PADRAO.pvs.map((p, i) => (i === 0 ? { ...p, codigo: '89709' } : p)),
-      codigosEscavacao: ['90084', null, null, null],
+      pvs: BANCO_PADRAO.pvs.map((p, i) => (i === 0 ? { ...p, codigoBase: '89709' } : p)),
+      escavacao: BANCO_PADRAO.escavacao.map((l, i) => l.map((x, j) => (i === 0 && j === 0 ? { ...x, codigo: '90084' } : x))),
       codigoReaterro: '99999',
     }
     const itens = lerTabelaSinapi([
@@ -64,18 +64,22 @@ describe('aplicação dos preços ao banco', () => {
           ['9838', 'tubo', 'M', '45,10'],
           ['89709', 'PV', 'UN', '2.500,00'],
           ['90084', 'escavação', 'M3', '12,34'],
+          ['97914', 'transporte', 'M3XKM', '2,05'],
+          ['102098', 'asfalto', 'M3', '1.900,00'],
         ],
       },
     ]).itens
     const r = aplicarSinapi(banco, itens, 'SINAPI SC 10/2026')
-    expect(r.atualizados).toBe(3)
+    expect(r.atualizados).toBe(5)
     expect(r.banco.tubos[1].fornecimento).toBe(45.1)
-    expect(r.banco.escavacao[0]).toBe(12.34)
-    expect(r.banco.pvs[0].custoPorMetro).toBe(2500)
+    expect(r.banco.escavacao[0][0].preco).toBe(12.34)
+    expect(r.banco.pvs[0].custoBase).toBe(2500)
+    expect(r.banco.servicos.transporte.preco).toBe(2.05)
+    expect(r.banco.pavimentos.find((p) => p.id === 'asfalto')?.recomposicao).toBe(1900)
+    expect(r.avisosUnidade).toHaveLength(0)
     // os demais códigos padrão do banco também são procurados
     expect(r.naoEncontrados).toContain('99999 (reaterro)')
     expect(r.naoEncontrados.some((x) => x.startsWith('9838'))).toBe(false)
-    expect(r.avisosUnidade[0]).toContain('UN')
     expect(r.banco.referenciaSinapi).toBe('SINAPI SC 10/2026')
   })
 })

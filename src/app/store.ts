@@ -72,21 +72,30 @@ export function normalizar(p: Partial<Projeto>): Projeto {
     rede: p.rede ?? base.rede,
     parametros: { ...base.parametros, ...(p.parametros ?? {}) },
     materiais: p.materiais?.length ? p.materiais : base.materiais,
-    // códigos SINAPI padrão preenchem os que estiverem vazios
-    banco: completarCodigos({
-      ...base.banco,
-      ...(p.banco ?? {}),
-      premissas: { ...base.banco.premissas, ...(p.banco?.premissas ?? {}) },
-      servicos: { ...base.banco.servicos, ...(p.banco?.servicos ?? {}) },
-      // critério antigo "nr18" (h/2) passa a ser NBR 17015 (h/2, mínimo 1 m)
-      ...((p.banco?.criterioBotaFora as string) === 'nr18' ? { criterioBotaFora: 'nbr17015' as const } : {}),
-      // acrescenta escoramentos padrão que não existiam em versões anteriores
-      escoramentos: [
-        ...(p.banco?.escoramentos ?? base.banco.escoramentos),
-        ...base.banco.escoramentos.filter((e) => p.banco?.escoramentos && !p.banco.escoramentos.some((x) => x.id === e.id)),
-      ],
-    }),
+    banco: normalizarBanco(p.banco),
   }
+}
+
+/**
+ * Completa um banco de custos salvo em versão anterior (ou importado):
+ * campos novos, conversão para o modelo SINAPI e códigos padrão vazios.
+ */
+export function normalizarBanco(b?: Partial<BancoCustos>): BancoCustos {
+  const base = BANCO_PADRAO
+  // códigos SINAPI padrão preenchem os que estiverem vazios
+  return completarCodigos({
+    ...structuredClone(base),
+    ...(b ?? {}),
+    premissas: { ...base.premissas, ...(b?.premissas ?? {}) },
+    servicos: { ...base.servicos, ...(b?.servicos ?? {}) },
+    // critério antigo "nr18" (h/2) passa a ser NBR 17015 (h/2, mínimo 1 m)
+    ...((b?.criterioBotaFora as string) === 'nr18' ? { criterioBotaFora: 'nbr17015' as const } : {}),
+    // acrescenta escoramentos padrão que não existiam em versões anteriores
+    escoramentos: [
+      ...(b?.escoramentos ?? base.escoramentos),
+      ...base.escoramentos.filter((e) => b?.escoramentos && !b.escoramentos.some((x) => x.id === e.id)),
+    ],
+  })
 }
 
 function proximoId(itens: { id: string }[]): string {

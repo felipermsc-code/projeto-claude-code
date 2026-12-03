@@ -19,11 +19,12 @@ export default function DialogoSinapi({ aoFechar }: { aoFechar: () => void }) {
   const totalCodigos =
     banco.tubos.filter((t) => t.codigoFornecimento).length +
     banco.tubos.filter((t) => t.codigoAssentamento).length +
-    banco.pvs.filter((p) => p.codigo).length +
+    banco.pvs.reduce((s, p) => s + [p.codigoBase, p.codigoAcrescimo, p.codigoTampao].filter(Boolean).length, 0) +
     banco.pavimentos.filter((p) => p.codigoRetirada).length +
     banco.pavimentos.filter((p) => p.codigoRecomposicao).length +
     banco.escoramentos.filter((e) => e.codigo).length +
-    (banco.codigosEscavacao ?? []).filter(Boolean).length +
+    banco.escavacao.flat().filter((x) => x.codigo).length +
+    Object.values(banco.servicos ?? {}).filter((v) => v.codigo).length +
     (banco.codigoReaterro ? 1 : 0)
 
   async function escolher(e: React.ChangeEvent<HTMLInputElement>) {

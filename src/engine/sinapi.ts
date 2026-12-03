@@ -6,7 +6,7 @@
  * No formato com uma coluna de preço por UF (AC, AL, ..., TO), usa a UF
  * escolhida.
  */
-import type { BancoCustos } from './quantitativos'
+import { FAIXAS_ESCAVACAO, LARGURAS_ESCAVACAO, type BancoCustos } from './quantitativos'
 
 export interface ItemSinapi {
   codigo: string
@@ -167,17 +167,24 @@ export function aplicarSinapi(banco: BancoCustos, itens: Map<string, ItemSinapi>
       fornecimento: preco(t.codigoFornecimento, `fornecimento ${t.materialId} DN${t.diametro}`, 'm') ?? t.fornecimento,
       assentamento: preco(t.codigoAssentamento, `assentamento ${t.materialId} DN${t.diametro}`, 'm') ?? t.assentamento,
     })),
-    pvs: banco.pvs.map((p) => ({ ...p, custoPorMetro: preco(p.codigo, `PV ${p.sigla}`, 'm') ?? p.custoPorMetro })),
+    pvs: banco.pvs.map((p) => ({
+      ...p,
+      custoBase: preco(p.codigoBase, `base ${p.sigla}`, 'un') ?? p.custoBase,
+      custoAcrescimo: preco(p.codigoAcrescimo, `acréscimo ${p.sigla}`, 'm') ?? p.custoAcrescimo,
+      custoTampao: preco(p.codigoTampao, `tampão ${p.sigla}`, 'un') ?? p.custoTampao,
+    })),
     pavimentos: banco.pavimentos.map((p) => ({
       ...p,
       retirada: preco(p.codigoRetirada, `retirada ${p.nome}`, 'm2') ?? p.retirada,
-      recomposicao: preco(p.codigoRecomposicao, `recomposição ${p.nome}`, 'm2') ?? p.recomposicao,
+      recomposicao: preco(p.codigoRecomposicao, `recomposição ${p.nome}`, p.unidadeRecomposicao === 'm3' ? 'm3' : 'm2') ?? p.recomposicao,
     })),
     escoramentos: banco.escoramentos.map((e) => ({ ...e, custo: preco(e.codigo, `escoramento ${e.nome}`, 'm2') ?? e.custo })),
-    escavacao: banco.escavacao.map((v, i) => preco(banco.codigosEscavacao?.[i], `escavação faixa ${i + 1}`, 'm3') ?? v) as BancoCustos['escavacao'],
+    escavacao: banco.escavacao.map((linha, i) =>
+      linha.map((x, j) => ({ ...x, preco: preco(x.codigo, `escavação ${FAIXAS_ESCAVACAO[i]}, largura ${LARGURAS_ESCAVACAO[j]}`, 'm3') ?? x.preco })),
+    ),
     reaterro: preco(banco.codigoReaterro, 'reaterro', 'm3') ?? banco.reaterro,
     servicos: Object.fromEntries(
-      Object.entries(banco.servicos ?? {}).map(([k, v]) => [k, { ...v, preco: preco(v.codigo, k, 'm3') ?? v.preco }]),
+      Object.entries(banco.servicos ?? {}).map(([k, v]) => [k, { ...v, preco: preco(v.codigo, k, k === 'transporte' ? 'm3xkm' : 'm3') ?? v.preco }]),
     ) as BancoCustos['servicos'],
     referenciaSinapi: referencia,
   }

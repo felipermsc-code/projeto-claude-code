@@ -114,10 +114,25 @@ npm run build
   reaterro 93378, base BGS 101849, retirada de asfalto 97636, escoramentos
   101572/101578/101586, blindagem 101602/101604 (o antigo 101596 não existe
   na tabela de referência; `completarCodigos` o substitui). `completarCodigos` preenche só os vazios de
-  projetos salvos. Sem código (unidade diferente ou faixa diferente):
-  escavação (faixas do programa 0–2/2–4… ≠ SINAPI ≤1,5/1,5–3/3–4,5/4,5–6),
-  PV (SINAPI = base UN + acréscimo m + tampão), bota-fora (carga m³ +
-  transporte m³×km), recomposição asfáltica (SINAPI em m³).
+  projetos salvos.
+- **Orçamento no modelo SINAPI** (pedido do usuário; `migrarBanco` em
+  `padroes.ts` converte bancos antigos, mantendo preços que o usuário alterou):
+  - Escavação: **uma composição por trecho** pela profundidade média
+    montante/jusante (até 1,5 / 1,5–3 / 3–4,5 / 4,5–6 / >6 m) × largura da
+    vala (<0,8 / 0,8–1,5 / 1,5–2,5 m); `banco.escavacao` é matriz 5×3 de
+    {preço, código}; padrão: 1ª categoria, baixo nível de interferência
+    (90105/90106/90091, 90107/90108, 90094/90095, 90098). O antigo rateio do
+    volume por camadas de profundidade foi removido.
+  - PV: base (un, até `profBase`, padrão 1,35 m, 98410) + acréscimo (m além
+    da base, 97983) + tampão (un, insumo 6240 D400).
+  - Bota-fora: carga 100977 (m³ empolado) + transporte 97914 (m³×km =
+    volume × DMT, premissa `dmt`, padrão 10 km).
+  - Pavimento: `unidadeRecomposicao` m² ou m³ (área × espessura do
+    pavimento); `recomposicaoIncluiRetirada` suprime o item de retirada.
+    Asfalto 102098 (m³, inclui demolição), paralelepípedo 101817 e
+    intertravado 102988 (m², incluem retirada).
+  - As observações automáticas de cada item explicam o critério (faixa,
+    trechos, DMT, espessura, o que a composição inclui).
 - Tabela de solos da CORSAN (Caderno de Encargos, Cap. 04) mantida como alternativa.
 
 ### Formatos de CAD: somente DWG

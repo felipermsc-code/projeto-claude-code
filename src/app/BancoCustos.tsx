@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import {
   BANCO_PADRAO,
   FAIXAS_ESCAVACAO,
+  LARGURAS_ESCAVACAO,
   MATERIAIS_PADRAO,
   type BancoCustos,
   type ClasseEscoramento,
@@ -16,7 +17,7 @@ import { baixarArquivo } from './arquivo'
 import { CampoNumero, CampoTexto as CampoTextoSimples } from './campos'
 import DialogoSinapi from './DialogoSinapi'
 import ReaterroNbr from './ReaterroNbr'
-import { useProjeto } from './store'
+import { normalizarBanco, useProjeto } from './store'
 import TabelaEditavel from './TabelaEditavel'
 
 const CLASSES: [ClasseEscoramento, string][] = [
@@ -66,7 +67,7 @@ export default function BancoCustosView({ parte }: { parte: 'materiais' | 'custo
     try {
       const d = JSON.parse(await f.text())
       if (d.tipo !== 'banco-custos-rede-esgoto' || !d.banco) throw new Error()
-      alterar((p) => ({ ...p, banco: { ...BANCO_PADRAO, ...d.banco }, materiais: d.materiais?.length ? d.materiais : p.materiais }))
+      alterar((p) => ({ ...p, banco: normalizarBanco(d.banco), materiais: d.materiais?.length ? d.materiais : p.materiais }))
       setMensagem('Banco de custos importado.')
     } catch {
       setMensagem('Arquivo inválido: não é um banco de custos exportado por este programa.')
@@ -149,25 +150,6 @@ export default function BancoCustosView({ parte }: { parte: 'materiais' | 'custo
       <section>
         <h3>Gerais</h3>
         <div className="grade-campos">
-          {FAIXAS_ESCAVACAO.map((f, i) => (
-            <label className="linha" key={`c${f}`}>
-              <span>Cód. SINAPI escavação {f}</span>
-              <CampoTextoSimples
-                valor={banco.codigosEscavacao?.[i] ?? ''}
-                aoMudar={(v) => set('codigosEscavacao', [0, 1, 2, 3].map((j) => (j === i ? v || null : (banco.codigosEscavacao?.[j] ?? null))))}
-              />
-            </label>
-          ))}
-          {FAIXAS_ESCAVACAO.map((f, i) => (
-            <label className="linha" key={f}>
-              <span>Escavação {f} (R$/m³)</span>
-              <CampoNumero
-                valor={banco.escavacao[i]}
-                casas={2}
-                aoMudar={(v) => v != null && set('escavacao', banco.escavacao.map((x, j) => (j === i ? v : x)) as BancoCustos['escavacao'])}
-              />
-            </label>
-          ))}
           <label className="linha">
             <span>BDI (%)</span>
             <CampoNumero valor={banco.bdi} aoMudar={(v) => v != null && set('bdi', v)} />
@@ -201,6 +183,52 @@ export default function BancoCustosView({ parte }: { parte: 'materiais' | 'custo
         </div>
       </section>
 
+      <section>
+        <h3>Escavação mecanizada de vala (SINAPI)</h3>
+        <p className="nota">
+          Uma composição por trecho, escolhida pela profundidade média da vala (montante e jusante) e pela largura da vala, como nas composições
+          SINAPI (solo de 1ª categoria, baixo nível de interferência). Sem código onde o SINAPI não tem a combinação.
+        </p>
+        <table className="tabela servicos">
+          <thead>
+            <tr>
+              <th rowSpan={2}>Profundidade média</th>
+              {LARGURAS_ESCAVACAO.map((l) => (
+                <th key={l} colSpan={2}>
+                  Largura {l}
+                </th>
+              ))}
+            </tr>
+            <tr>
+              {LARGURAS_ESCAVACAO.map((l) => [<th key={`c${l}`}>Cód. SINAPI</th>, <th key={`p${l}`}>R$/m³</th>])}
+            </tr>
+          </thead>
+          <tbody>
+            {FAIXAS_ESCAVACAO.map((f, i) => (
+              <tr key={f}>
+                <td>{f}</td>
+                {LARGURAS_ESCAVACAO.map((l, j) => {
+                  const c = banco.escavacao[i]?.[j]
+                  const mudar = (campo: 'preco' | 'codigo', v: number | string | null) =>
+                    set(
+                      'escavacao',
+                      banco.escavacao.map((linha, a) => linha.map((x, b) => (a === i && b === j ? { ...x, [campo]: v } : x))),
+                    )
+                  return [
+                    <td key={`c${l}`} className="codigo">
+                      <CampoTextoSimples valor={c?.codigo ?? ''} aoMudar={(v) => mudar('codigo', v.trim() || null)} />
+                    </td>,
+                    <td key={`p${l}`}>
+                      <CampoNumero valor={c?.preco ?? 0} casas={2} aoMudar={(v) => v != null && mudar('preco', v)} />
+                    </td>,
+                  ]
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
       <ReaterroNbr />
 
       <section>
@@ -231,11 +259,22 @@ export default function BancoCustosView({ parte }: { parte: 'materiais' | 'custo
           colunas={[
             { titulo: 'Sigla', tipo: 'texto', get: (p) => p.sigla, set: (p, v) => ({ ...p, sigla: v.toUpperCase() }) },
             { titulo: 'Descrição', tipo: 'texto', largura: 240, get: (p) => p.descricao, set: (p, v) => ({ ...p, descricao: v }) },
-            { titulo: 'Cód. SINAPI', tipo: 'texto', get: (x) => x.codigo ?? '', set: (x, v) => ({ ...x, codigo: v.trim() || null }) },
-            { titulo: 'Custo (R$ por m de profundidade)', tipo: 'numero', casas: 2, get: (p) => p.custoPorMetro, set: (p, v) => ({ ...p, custoPorMetro: v }) },
+            { titulo: 'Prof. da base (m)', tipo: 'numero', casas: 2, get: (p) => p.profBase, set: (p, v) => ({ ...p, profBase: v }) },
+            { titulo: 'Cód. base', tipo: 'texto', get: (x) => x.codigoBase ?? '', set: (x, v) => ({ ...x, codigoBase: v.trim() || null }) },
+            { titulo: 'Base (R$/un)', tipo: 'numero', casas: 2, get: (p) => p.custoBase, set: (p, v) => ({ ...p, custoBase: v }) },
+            { titulo: 'Cód. acréscimo', tipo: 'texto', get: (x) => x.codigoAcrescimo ?? '', set: (x, v) => ({ ...x, codigoAcrescimo: v.trim() || null }) },
+            { titulo: 'Acréscimo (R$/m)', tipo: 'numero', casas: 2, get: (p) => p.custoAcrescimo, set: (p, v) => ({ ...p, custoAcrescimo: v }) },
+            { titulo: 'Cód. tampão', tipo: 'texto', get: (x) => x.codigoTampao ?? '', set: (x, v) => ({ ...x, codigoTampao: v.trim() || null }) },
+            { titulo: 'Tampão (R$/un)', tipo: 'numero', casas: 2, get: (p) => p.custoTampao, set: (p, v) => ({ ...p, custoTampao: v }) },
           ]}
         />
-        <button className="adicionar" onClick={() => set('pvs', [...banco.pvs, { sigla: 'NOVO', descricao: 'Novo tipo', custoPorMetro: 0 }])}>
+        <p className="nota">
+          Como no SINAPI: base (até a profundidade da base, sem tampão) + acréscimo por metro de profundidade além dela + tampão.
+        </p>
+        <button
+          className="adicionar"
+          onClick={() => set('pvs', [...banco.pvs, { sigla: 'NOVO', descricao: 'Novo tipo', profBase: 1.35, custoBase: 0, custoAcrescimo: 0, custoTampao: 0 }])}
+        >
           + Tipo de PV
         </button>
       </section>
@@ -252,7 +291,27 @@ export default function BancoCustosView({ parte }: { parte: 'materiais' | 'custo
             { titulo: 'Cód. SINAPI retirada', tipo: 'texto', get: (p) => p.codigoRetirada ?? '', set: (p, v) => ({ ...p, codigoRetirada: v.trim() || null }) },
             { titulo: 'Retirada (R$/m²)', tipo: 'numero', casas: 2, get: (p) => p.retirada, set: (p, v) => ({ ...p, retirada: v }) },
             { titulo: 'Cód. SINAPI recomp.', tipo: 'texto', get: (p) => p.codigoRecomposicao ?? '', set: (p, v) => ({ ...p, codigoRecomposicao: v.trim() || null }) },
-            { titulo: 'Recomposição (R$/m²)', tipo: 'numero', casas: 2, get: (p) => p.recomposicao, set: (p, v) => ({ ...p, recomposicao: v }) },
+            {
+              titulo: 'Un. recomp.',
+              tipo: 'select',
+              opcoes: [
+                ['m2', 'm²'],
+                ['m3', 'm³ (× espessura)'],
+              ],
+              get: (p) => p.unidadeRecomposicao ?? 'm2',
+              set: (p, v) => ({ ...p, unidadeRecomposicao: v as 'm2' | 'm3' }),
+            },
+            { titulo: 'Recomposição (R$/un.)', tipo: 'numero', casas: 2, get: (p) => p.recomposicao, set: (p, v) => ({ ...p, recomposicao: v }) },
+            {
+              titulo: 'Recomp. inclui retirada',
+              tipo: 'select',
+              opcoes: [
+                ['nao', 'Não'],
+                ['sim', 'Sim'],
+              ],
+              get: (p) => (p.recomposicaoIncluiRetirada ? 'sim' : 'nao'),
+              set: (p, v) => ({ ...p, recomposicaoIncluiRetirada: v === 'sim' }),
+            },
           ]}
         />
         <button className="adicionar" onClick={() => set('pavimentos', [...banco.pavimentos, { id: idNovo('p'), nome: 'Novo pavimento', retirada: 0, recomposicao: 0 }])}>

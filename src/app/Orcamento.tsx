@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { definirCodigoItem, FAIXAS_ESCAVACAO, type ItemOrcamento } from '../engine'
+import { definirCodigoItem, FAIXAS_ESCAVACAO, LARGURAS_ESCAVACAO, type ItemOrcamento } from '../engine'
 import { CampoTexto } from './campos'
 import { baixarArquivo } from './arquivo'
 import { fmt, moeda, useOrcamento } from './resultado'
@@ -192,7 +192,8 @@ function PorTrecho({ nome }: { nome: string }) {
         'Prof. vala mont. (m)',
         'Prof. vala jus. (m)',
         'Largura vala (m)',
-        ...FAIXAS_ESCAVACAO.map((f) => `Escavação ${f} (m³)`),
+        'Faixa SINAPI de profundidade média',
+        'Faixa SINAPI de largura',
         'Escavação total (m³)',
         'Extensão real do tubo (m)',
         'Leito (m³)',
@@ -204,6 +205,7 @@ function PorTrecho({ nome }: { nome: string }) {
         'Material selecionado importado (m³)',
         'Material de reaterro importado (m³)',
         'Bota-fora empolado (m³)',
+        'Transporte (m³×km)',
         'Escoramento',
         'Área escoramento (m²)',
         'Pavimento',
@@ -217,7 +219,8 @@ function PorTrecho({ nome }: { nome: string }) {
         q.profValaMontante,
         q.profValaJusante,
         q.larguraVala,
-        ...q.escavacaoFaixas,
+        FAIXAS_ESCAVACAO[q.faixaEscavacao],
+        LARGURAS_ESCAVACAO[q.faixaLargura],
         q.escavacao,
         q.extensaoReal,
         q.leito,
@@ -229,6 +232,7 @@ function PorTrecho({ nome }: { nome: string }) {
         q.materialSelecionado,
         q.materialReaterro,
         q.botaFora,
+        q.botaFora * (banco.premissas?.dmt ?? 0),
         nomeEsc(q.escoramentoId),
         q.areaEscoramento,
         nomePav(q.pavimentoId),

@@ -16,6 +16,7 @@ const CAMPOS: [Chave, string, boolean][] = [
   ['reaproveitamentoReaterro', 'Reaproveitamento do solo no reaterro final (%)', true],
   ['soloAptoEnvoltoria', 'Solo escavado apto ao leito/envoltória (%)', true],
   ['fracaoPavimentada', 'Extensão em área pavimentada (%)', true],
+  ['dmt', 'Distância de transporte até o bota-fora – DMT (km)', false],
 ]
 
 const CRITERIOS = [
@@ -72,9 +73,10 @@ export default function ReaterroNbr() {
       <table className="tabela servicos">
         <thead>
           <tr>
-            <th>Serviço (por m³)</th>
+            <th>Serviço</th>
             <th>Cód. SINAPI</th>
-            <th>Custo (R$/m³)</th>
+            <th>Custo (R$)</th>
+            <th>Unidade</th>
           </tr>
         </thead>
         <tbody>
@@ -86,8 +88,9 @@ export default function ReaterroNbr() {
             <td>
               <CampoNumero valor={banco.reaterro} casas={2} aoMudar={(v) => v != null && atualizarBanco((b) => ({ ...b, reaterro: v }))} />
             </td>
+            <td>m³</td>
           </tr>
-          {SERVICOS_REATERRO.map(([k, nome]) => (
+          {SERVICOS_REATERRO.map(([k, nome, unidade]) => (
             <tr key={k}>
               <td className="desc">{nome}</td>
               <td>
@@ -96,6 +99,7 @@ export default function ReaterroNbr() {
               <td>
                 <CampoNumero valor={banco.servicos[k]?.preco ?? 0} casas={2} aoMudar={(v) => v != null && setServ(k, 'preco', v)} />
               </td>
+              <td>{unidade}</td>
             </tr>
           ))}
         </tbody>

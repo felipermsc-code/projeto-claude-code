@@ -24,11 +24,32 @@ export interface PrecoTubo {
   codigoAssentamento?: string | null
 }
 
+/**
+ * Tipo de PV orçado como no SINAPI: base (un, até a profundidade da base),
+ * acréscimo por metro além dela e tampão (un).
+ */
 export interface TipoPV {
   sigla: string
   descricao: string
-  /** R$ por metro de profundidade */
-  custoPorMetro: number
+  /** profundidade coberta pela base (m); o que passar dela é acréscimo */
+  profBase: number
+  /** R$/un */
+  custoBase: number
+  /** R$ por metro além da profundidade da base */
+  custoAcrescimo: number
+  /** R$/un */
+  custoTampao: number
+  codigoBase?: string | null
+  codigoAcrescimo?: string | null
+  codigoTampao?: string | null
+  /** versões anteriores: custo por metro de profundidade */
+  custoPorMetro?: number
+  codigo?: string | null
+}
+
+/** Preço com código SINAPI. */
+export interface CustoCodigo {
+  preco: number
   codigo?: string | null
 }
 
@@ -37,8 +58,12 @@ export interface Pavimento {
   nome: string
   /** R$/m² */
   retirada: number
-  /** R$/m² */
+  /** R$/m² ou R$/m³ (conforme `unidadeRecomposicao`) */
   recomposicao: number
+  /** unidade da recomposição: m² (padrão) ou m³ (área × espessura do pavimento, como no SINAPI do asfalto) */
+  unidadeRecomposicao?: 'm2' | 'm3'
+  /** a composição de recomposição já inclui a demolição/retirada: não gera item de retirada */
+  recomposicaoIncluiRetirada?: boolean
   /** pavimento de passeio (NBR 17015: remoção com 0,10 m por lado em vez de 0,15 m) */
   passeio?: boolean
   codigoRetirada?: string | null
@@ -83,19 +108,22 @@ export interface PremissasReaterro {
   /** espessuras de sub-base e de base (BGS) a recompor (m) */
   espessuraSubBase: number
   espessuraBase: number
+  /** distância média de transporte até o bota-fora (km) */
+  dmt: number
 }
 
-export type ServicoReaterro = 'leito' | 'envoltoria' | 'materialSelecionado' | 'materialReaterro' | 'base' | 'subBase' | 'botaFora'
+export type ServicoReaterro = 'leito' | 'envoltoria' | 'materialSelecionado' | 'materialReaterro' | 'base' | 'subBase' | 'botaFora' | 'transporte'
 
-/** Serviços de reaterro e recomposição cobrados por m³. */
-export const SERVICOS_REATERRO: [ServicoReaterro, string][] = [
-  ['leito', 'Leito de assentamento (lançamento e compactação controlada)'],
-  ['envoltoria', 'Envoltória lateral e superior (compactação cuidadosa)'],
-  ['materialSelecionado', 'Fornecimento de material selecionado (leito e envoltória)'],
-  ['materialReaterro', 'Fornecimento de material para o reaterro final'],
-  ['subBase', 'Sub-base recomposta e compactada'],
-  ['base', 'Base de brita graduada simples (BGS) recomposta e compactada'],
-  ['botaFora', 'Carga, transporte e bota-fora do material excedente'],
+/** Serviços de reaterro, recomposição e bota-fora: [chave, descrição, unidade]. */
+export const SERVICOS_REATERRO: [ServicoReaterro, string, 'm³' | 'm³×km'][] = [
+  ['leito', 'Leito de assentamento (lançamento e compactação controlada)', 'm³'],
+  ['envoltoria', 'Envoltória lateral e superior (compactação cuidadosa)', 'm³'],
+  ['materialSelecionado', 'Fornecimento de material selecionado (leito e envoltória)', 'm³'],
+  ['materialReaterro', 'Fornecimento de material para o reaterro final', 'm³'],
+  ['subBase', 'Sub-base recomposta e compactada', 'm³'],
+  ['base', 'Base de brita graduada simples (BGS) recomposta e compactada', 'm³'],
+  ['botaFora', 'Carga, manobra e descarga do material excedente', 'm³'],
+  ['transporte', 'Transporte do material excedente até o bota-fora', 'm³×km'],
 ]
 
 export interface BancoCustos {
@@ -103,13 +131,16 @@ export interface BancoCustos {
   pvs: TipoPV[]
   pavimentos: Pavimento[]
   escoramentos: Escoramento[]
-  /** R$/m³ por faixa de profundidade: 0–2, 2–4, 4–6, acima de 6 m */
-  escavacao: [number, number, number, number]
+  /**
+   * Escavação (R$/m³ e código SINAPI) por faixa de profundidade média do
+   * trecho [FAIXAS_ESCAVACAO] × faixa de largura da vala [LARGURAS_ESCAVACAO].
+   */
+  escavacao: CustoCodigo[][]
   /** reaterro final compactado (R$/m³) */
   reaterro: number
   premissas: PremissasReaterro
-  /** preços (R$/m³) e códigos SINAPI dos serviços de reaterro e recomposição */
-  servicos: Record<ServicoReaterro, { preco: number; codigo?: string | null }>
+  /** preços e códigos SINAPI dos serviços de reaterro, recomposição e bota-fora */
+  servicos: Record<ServicoReaterro, CustoCodigo>
   /** % sobre o custo direto */
   bdi: number
   pavimentoPadraoId: string
@@ -120,15 +151,31 @@ export interface BancoCustos {
   criterioVala: 'nbr17015' | 'corsan' | 'manual'
   soloPadrao: TipoSolo
   criterioBotaFora: CriterioBotaFora
-  /** códigos SINAPI da escavação por faixa e do reaterro */
+  /** versões anteriores: códigos da escavação por faixa 0–2/2–4/4–6/>6 m */
   codigosEscavacao?: (string | null)[]
+  /** código SINAPI do reaterro final */
   codigoReaterro?: string | null
   /** referência da última importação SINAPI (arquivo, UF, data) */
   referenciaSinapi?: string
 }
 
-export const FAIXAS_ESCAVACAO = ['0 a 2 m', '2 a 4 m', '4 a 6 m', 'acima de 6 m'] as const
-const LIMITES_FAIXA = [0, 2, 4, 6, Infinity]
+/** Faixas de profundidade das composições SINAPI de escavação de vala (média montante/jusante). */
+export const FAIXAS_ESCAVACAO = ['até 1,5 m', '1,5 a 3,0 m', '3,0 a 4,5 m', '4,5 a 6,0 m', 'acima de 6,0 m'] as const
+/** Faixas de largura de vala das composições SINAPI. */
+export const LARGURAS_ESCAVACAO = ['menor que 0,8 m', '0,8 a 1,5 m', '1,5 a 2,5 m'] as const
+const LIMITES_FAIXA = [1.5, 3, 4.5, 6]
+
+/** Faixa SINAPI de profundidade (índice em FAIXAS_ESCAVACAO) pela profundidade média da vala. */
+export function faixaEscavacao(profMedia: number): number {
+  let i = 0
+  while (i < LIMITES_FAIXA.length && profMedia > LIMITES_FAIXA[i] + 1e-9) i++
+  return i
+}
+
+/** Faixa SINAPI de largura (índice em LARGURAS_ESCAVACAO); acima de 2,5 m fica na última. */
+export function faixaLargura(largura: number): number {
+  return largura < 0.8 - 1e-9 ? 0 : largura <= 1.5 + 1e-9 ? 1 : 2
+}
 
 /* ------------------------------------------------------------------ */
 /* Larguras de vala                                                    */
@@ -217,8 +264,9 @@ export interface QuantTrecho {
   profValaJusante: number
   profValaMedia: number
   larguraVala: number
-  /** volume de escavação por faixa de profundidade (m³) */
-  escavacaoFaixas: [number, number, number, number]
+  /** faixas SINAPI do trecho: profundidade média e largura (uma composição por trecho) */
+  faixaEscavacao: number
+  faixaLargura: number
   escavacao: number
   /** comprimento real (inclinado) do tubo (m) */
   extensaoReal: number
@@ -268,21 +316,6 @@ export interface Orcamento {
   avisos: string[]
 }
 
-/** Volume de vala por faixa de profundidade, com profundidade variando linearmente. */
-export function volumesPorFaixa(L: number, B: number, h0: number, h1: number): [number, number, number, number] {
-  const v: [number, number, number, number] = [0, 0, 0, 0]
-  const N = 200
-  for (let i = 0; i < N; i++) {
-    const h = h0 + ((h1 - h0) * (i + 0.5)) / N
-    for (let f = 0; f < 4; f++) {
-      const a = LIMITES_FAIXA[f]
-      const b = LIMITES_FAIXA[f + 1]
-      if (h > a) v[f] += (Math.min(h, b) - a) * B * (L / N)
-    }
-  }
-  return v
-}
-
 export const PREMISSAS_PADRAO: PremissasReaterro = {
   sobrelarguraPavimento: null,
   espessuraPavimento: 0.05,
@@ -295,6 +328,7 @@ export const PREMISSAS_PADRAO: PremissasReaterro = {
   fracaoPavimentada: 1,
   espessuraSubBase: 0,
   espessuraBase: 0.05,
+  dmt: 10,
 }
 
 /** Pavimento com estrutura (base/sub-base) a recompor: leito de rua com custo de recomposição. */
@@ -430,8 +464,9 @@ export function orcar(
     const B = larg
       ? larg.vala
       : Math.max(larguraVala(tabelaDoMaterial(mats.get(r.materialId)), r.diametro, hMed, e?.classe ?? 'sem'), pt?.larguraMinima ?? 0)
-    const faixas = volumesPorFaixa(L, B, h0, h1)
-    const escavacao = faixas.reduce((a, b) => a + b, 0)
+    const fe = faixaEscavacao(hMed)
+    const fl = faixaLargura(B)
+    const escavacao = B * hMed * L
     const c = camadasVala(L, r.cotaColetorMontante - r.cotaColetorJusante, B, h0, h1, r.diametro, alturaBerco, pr, pavimentado(p))
     const areaEscoramento = 2 * L * hMed
     const sobrelargura = pr.sobrelarguraPavimento
@@ -440,7 +475,7 @@ export function orcar(
     if (!pt) avisos.push(`Sem preço para tubo ${mats.get(r.materialId)?.nome ?? r.materialId} DN ${r.diametro}`)
     const sv = (k: ServicoReaterro) => banco.servicos[k]?.preco ?? 0
     const custoDireto =
-      faixas.reduce((s, v, i) => s + v * banco.escavacao[i], 0) +
+      escavacao * (banco.escavacao[fe]?.[fl]?.preco ?? 0) +
       c.leito * sv('leito') +
       (c.envoltoriaLateral + c.envoltoriaSuperior) * sv('envoltoria') +
       c.reaterro * banco.reaterro +
@@ -448,9 +483,10 @@ export function orcar(
       c.materialReaterro * sv('materialReaterro') +
       c.subBase * sv('subBase') +
       c.base * sv('base') +
-      c.botaFora * sv('botaFora') +
+      c.botaFora * (sv('botaFora') + sv('transporte') * pr.dmt) +
       areaEscoramento * (e?.custo ?? 0) +
-      areaPavimento * ((p?.retirada ?? 0) + (p?.recomposicao ?? 0)) +
+      areaPavimento * (p?.recomposicaoIncluiRetirada ? 0 : (p?.retirada ?? 0)) +
+      areaPavimento * (p?.unidadeRecomposicao === 'm3' ? pr.espessuraPavimento : 1) * (p?.recomposicao ?? 0) +
       c.extensaoReal * ((pt?.fornecimento ?? 0) + (pt?.assentamento ?? 0))
     qt.push({
       trechoId: r.trechoId,
@@ -461,7 +497,8 @@ export function orcar(
       profValaJusante: h1,
       profValaMedia: hMed,
       larguraVala: B,
-      escavacaoFaixas: faixas,
+      faixaEscavacao: fe,
+      faixaLargura: fl,
       escavacao,
       ...c,
       escoramentoId: e?.id ?? '',
@@ -497,23 +534,47 @@ export function orcar(
     item('Tubulação', `tubo-assent|${mid}|${d}`, `Assentamento de tubo ${nome}`, L, 'm', pt?.assentamento ?? 0, obs, pt?.codigoAssentamento)
   }
 
-  const pvs = new Map<string, { n: number; prof: number }>()
+  const pvs = new Map<string, number[]>()
   for (const n of res.nos) {
     if (n.existente) continue
-    const x = pvs.get(n.tipoSugerido) ?? { n: 0, prof: 0 }
-    x.n++
-    x.prof += n.profundidade
-    pvs.set(n.tipoSugerido, x)
+    pvs.set(n.tipoSugerido, [...(pvs.get(n.tipoSugerido) ?? []), n.profundidade])
   }
-  for (const [sigla, { n, prof }] of [...pvs].sort()) {
+  const GP = 'Poços de visita e similares'
+  for (const [sigla, profs] of [...pvs].sort()) {
     const tipo = banco.pvs.find((p) => p.sigla === sigla)
     if (!tipo) avisos.push(`Tipo de PV ${sigla} sem custo no banco`)
-    item('Poços de visita e similares', `pv|${sigla}`, `${tipo?.descricao ?? sigla} (${sigla})`, prof, 'm', tipo?.custoPorMetro ?? 0, `${n} un, profundidade média ${br2(prof / n)} m`, tipo?.codigo)
+    const nome = `${tipo?.descricao ?? sigla} (${sigla})`
+    const n = profs.length
+    const pb = tipo?.profBase ?? 0
+    const acrescimo = profs.reduce((s, h) => s + Math.max(0, h - pb), 0)
+    const comAcrescimo = profs.filter((h) => h > pb + 1e-9).length
+    const media = profs.reduce((s, h) => s + h, 0) / n
+    item(GP, `pv-base|${sigla}`, `Base de ${nome}`, n, 'un', tipo?.custoBase ?? 0,
+      `${n} un; base até ${br2(pb)} m de profundidade, sem tampão (como na composição SINAPI); profundidade média ${br2(media)} m`, tipo?.codigoBase)
+    item(GP, `pv-acresc|${sigla}`, `Acréscimo de profundidade de ${nome}`, acrescimo, 'm', tipo?.custoAcrescimo ?? 0,
+      `Soma das profundidades (terreno ao fundo) além de ${br2(pb)} m, em ${comAcrescimo} de ${n} un`, tipo?.codigoAcrescimo)
+    item(GP, `pv-tampao|${sigla}`, `Tampão de ${nome}`, n, 'un', tipo?.custoTampao ?? 0, '1 tampão por unidade (orçado à parte da base, como no SINAPI)', tipo?.codigoTampao)
   }
 
   const MT = 'Movimento de terra'
+  const nomeTrecho = new Map(rede.trechos.map((t) => [t.id, t.nome]))
   FAIXAS_ESCAVACAO.forEach((f, i) =>
-    item(MT, `escavacao|${i}`, `Escavação de vala, profundidade ${f}`, qt.reduce((s, q) => s + q.escavacaoFaixas[i], 0), 'm³', banco.escavacao[i], 'Volume pela extensão horizontal; larguras da NBR 17015 (Tabela B.1)', banco.codigosEscavacao?.[i]),
+    LARGURAS_ESCAVACAO.forEach((lg, j) => {
+      const ts = qt.filter((q) => q.faixaEscavacao === i && q.faixaLargura === j)
+      const cc = banco.escavacao[i]?.[j]
+      item(
+        MT,
+        `escavacao|${i}|${j}`,
+        `Escavação mecanizada de vala, profundidade ${f}, largura ${lg}`,
+        ts.reduce((s, q) => s + q.escavacao, 0),
+        'm³',
+        cc?.preco ?? 0,
+        `Uma composição por trecho, pela profundidade média montante/jusante (critério SINAPI); volume pela extensão horizontal; larguras da ${
+          banco.criterioVala === 'nbr17015' ? 'NBR 17015 (Tabela B.1)' : banco.criterioVala === 'corsan' ? 'tabela da CORSAN' : 'tabela do material'
+        }. Trechos: ${ts.map((q) => nomeTrecho.get(q.trechoId) ?? q.trechoId).join(', ')}`,
+        cc?.codigo,
+      )
+    }),
   )
   const soma = (f: (q: QuantTrecho) => number) => qt.reduce((s, q) => s + f(q), 0)
   const sv = (k: ServicoReaterro) => banco.servicos[k]?.preco ?? 0
@@ -532,7 +593,9 @@ export function orcar(
   item(MT, 'reaterro', 'Reaterro final compactado', soma((q) => q.reaterro), 'm³', banco.reaterro, 'Camadas ≤ 20 cm, GC ≥ 95% do Proctor Normal (quando não especificado em projeto)', banco.codigoReaterro)
   item(MT, 'material-selecionado', 'Fornecimento de material selecionado para leito e envoltória', soma((q) => q.materialSelecionado), 'm³', sv('materialSelecionado'), `Solo escavado apto ao leito/envoltória: ${pct(pr.soloAptoEnvoltoria)}`, banco.servicos.materialSelecionado?.codigo)
   item(MT, 'material-reaterro', 'Fornecimento de material para o reaterro final', soma((q) => q.materialReaterro), 'm³', sv('materialReaterro'), `Reaproveitamento do solo escavado: ${pct(pr.reaproveitamentoReaterro)}`, banco.servicos.materialReaterro?.codigo)
-  item(MT, 'bota-fora', 'Carga, transporte e bota-fora do material excedente', soma((q) => q.botaFora), 'm³', sv('botaFora'), `Escavação menos o solo reaproveitado, com empolamento de ${pct(pr.empolamento - 1)}`, banco.servicos.botaFora?.codigo)
+  const bf = soma((q) => q.botaFora)
+  item(MT, 'bota-fora', 'Carga, manobra e descarga do material excedente', bf, 'm³', sv('botaFora'), `Escavação menos o solo reaproveitado, com empolamento de ${pct(pr.empolamento - 1)} (volume solto)`, banco.servicos.botaFora?.codigo)
+  item(MT, 'transporte', 'Transporte do material excedente até o bota-fora', bf * pr.dmt, 'm³×km', sv('transporte'), `${br2(bf)} m³ (empolado) × DMT de ${br2(pr.dmt)} km`, banco.servicos.transporte?.codigo)
 
   for (const e of banco.escoramentos) {
     const a = qt.filter((q) => q.escoramentoId === e.id).reduce((s, q) => s + q.areaEscoramento, 0)
@@ -542,8 +605,14 @@ export function orcar(
   const obsCorte = `Largura da vala + ${sobre != null ? `${br2(sobre)} m` : '0,15 m (rua) / 0,10 m (passeio)'} por lado; ${pct(pr.fracaoPavimentada)} da extensão pavimentada`
   for (const p of banco.pavimentos) {
     const a = qt.filter((q) => q.pavimentoId === p.id).reduce((s, q) => s + q.areaPavimento, 0)
-    item('Pavimentação', `pav-retirada|${p.id}`, `Retirada de pavimento – ${p.nome}`, p.retirada > 0 ? a : 0, 'm²', p.retirada, obsCorte, p.codigoRetirada)
-    item('Pavimentação', `pav-recomp|${p.id}`, `Recomposição de pavimento – ${p.nome}`, p.recomposicao > 0 ? a : 0, 'm²', p.recomposicao, `${obsCorte}; espessura ${cm(pr.espessuraPavimento)}`, p.codigoRecomposicao)
+    if (!p.recomposicaoIncluiRetirada) item('Pavimentação', `pav-retirada|${p.id}`, `Retirada de pavimento – ${p.nome}`, p.retirada > 0 ? a : 0, 'm²', p.retirada, obsCorte, p.codigoRetirada)
+    const m3 = p.unidadeRecomposicao === 'm3'
+    const obsRecomp = [
+      obsCorte,
+      m3 ? `volume = área × espessura de ${cm(pr.espessuraPavimento)}` : `espessura ${cm(pr.espessuraPavimento)}`,
+      p.recomposicaoIncluiRetirada ? 'a composição inclui a demolição/retirada (sem item de retirada à parte)' : '',
+    ].filter(Boolean).join('; ')
+    item('Pavimentação', `pav-recomp|${p.id}`, `Recomposição de pavimento – ${p.nome}`, p.recomposicao > 0 ? (m3 ? a * pr.espessuraPavimento : a) : 0, m3 ? 'm³' : 'm²', p.recomposicao, obsRecomp, p.codigoRecomposicao)
   }
   item('Pavimentação', 'sub-base', 'Sub-base recomposta e compactada', soma((q) => q.subBase), 'm³', sv('subBase'), `e = ${cm(pr.espessuraSubBase)}, conforme a estrutura da via`, banco.servicos.subBase?.codigo)
   item('Pavimentação', 'base', 'Base de brita graduada simples (BGS) recomposta e compactada', soma((q) => q.base), 'm³', sv('base'), `e = ${cm(pr.espessuraBase)}, ≥ 100% da densidade aparente máxima de laboratório`, banco.servicos.base?.codigo)
@@ -574,10 +643,17 @@ export function definirCodigoItem(banco: BancoCustos, chave: string, codigo: str
       return tubo('codigoFornecimento')
     case 'tubo-assent':
       return tubo('codigoAssentamento')
-    case 'pv':
-      return { ...banco, pvs: banco.pvs.map((p) => (p.sigla === a ? { ...p, codigo: c } : p)) }
+    case 'pv-base':
+      return { ...banco, pvs: banco.pvs.map((p) => (p.sigla === a ? { ...p, codigoBase: c } : p)) }
+    case 'pv-acresc':
+      return { ...banco, pvs: banco.pvs.map((p) => (p.sigla === a ? { ...p, codigoAcrescimo: c } : p)) }
+    case 'pv-tampao':
+      return { ...banco, pvs: banco.pvs.map((p) => (p.sigla === a ? { ...p, codigoTampao: c } : p)) }
     case 'escavacao':
-      return { ...banco, codigosEscavacao: [0, 1, 2, 3].map((i) => (i === Number(a) ? c : (banco.codigosEscavacao?.[i] ?? null))) }
+      return {
+        ...banco,
+        escavacao: banco.escavacao.map((linha, i) => linha.map((x, j) => (i === Number(a) && j === Number(b) ? { ...x, codigo: c } : x))),
+      }
     case 'escoramento':
       return { ...banco, escoramentos: banco.escoramentos.map((e) => (e.id === a ? { ...e, codigo: c } : e)) }
     case 'pav-retirada':
@@ -597,6 +673,8 @@ export function definirCodigoItem(banco: BancoCustos, chave: string, codigo: str
       return servico('materialReaterro')
     case 'bota-fora':
       return servico('botaFora')
+    case 'transporte':
+      return servico('transporte')
     case 'sub-base':
       return servico('subBase')
     case 'base':

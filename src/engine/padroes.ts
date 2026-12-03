@@ -1,4 +1,4 @@
-import { PREMISSAS_PADRAO, type BancoCustos, type PrecoTubo } from './quantitativos'
+import { PREMISSAS_PADRAO, type BancoCustos, type CustoCodigo, type Pavimento, type PrecoTubo, type TipoPV } from './quantitativos'
 import type { Material, ParametrosCalculo } from './tipos'
 
 /**
@@ -99,21 +99,55 @@ function precosTubos(materiais: Material[]): PrecoTubo[] {
   )
 }
 
+/**
+ * Escavação mecanizada de vala em solo de 1ª categoria, locais com baixo
+ * nível de interferência (SINAPI, uma composição por trecho pela
+ * profundidade média): linhas = FAIXAS_ESCAVACAO, colunas = LARGURAS_ESCAVACAO.
+ * Sem código onde o SINAPI não tem a combinação de profundidade e largura.
+ */
+const esc = (precos: number[], codigos: (string | null)[]): CustoCodigo[] => precos.map((preco, j) => ({ preco, codigo: codigos[j] }))
+const ESCAVACAO_PADRAO: CustoCodigo[][] = [
+  esc([40, 38, 36], ['90105', '90106', '90091']), // até 1,5 m: retro < 0,8 / retro 0,8–1,5 / escavadeira 1,5–2,5
+  esc([48, 46, 44], ['90107', '90108', null]), // 1,5 a 3,0 m
+  esc([60, 58, 55], ['90094', '90094', '90095']), // 3,0 a 4,5 m: 90094 = largura menor que 1,5 m
+  esc([75, 72, 70], [null, null, '90098']), // 4,5 a 6,0 m
+  esc([90, 88, 85], [null, null, null]), // acima de 6,0 m
+]
+
 export const BANCO_PADRAO: BancoCustos = {
   tubos: precosTubos(MATERIAIS_PADRAO),
   pvs: [
-    { sigla: 'PV', descricao: 'Poço de visita', custoPorMetro: 1500 },
-    { sigla: 'PI', descricao: 'Poço de inspeção', custoPorMetro: 900 },
-    { sigla: 'TL', descricao: 'Terminal de limpeza', custoPorMetro: 400 },
-    { sigla: 'CP', descricao: 'Caixa de passagem', custoPorMetro: 600 },
-    { sigla: 'TQ', descricao: 'PV com tubo de queda', custoPorMetro: 1900 },
-    { sigla: 'TIL', descricao: 'Tubo de inspeção e limpeza', custoPorMetro: 500 },
+    // 98410: BASE PARA POÇO DE VISITA CIRCULAR PARA ESGOTO, CONCRETO PRÉ-MOLDADO, DI = 1,0 M, PROF. = 1,35 M, EXCLUINDO TAMPÃO (UN)
+    // 97983: ACRÉSCIMO PARA POÇO DE VISITA CIRCULAR PARA ESGOTO, CONCRETO PRÉ-MOLDADO, DI = 1 M (M)
+    // 6240 (insumo): TAMPÃO FOFO SIMPLES COM BASE, CLASSE D400, REDONDO, TAMPA 600 MM, REDE PLUVIAL/ESGOTO (UN)
+    { sigla: 'PV', descricao: 'Poço de visita', profBase: 1.35, custoBase: 2500, custoAcrescimo: 1100, custoTampao: 900, codigoBase: '98410', codigoAcrescimo: '97983', codigoTampao: '6240' },
+    { sigla: 'PI', descricao: 'Poço de inspeção', profBase: 1.35, custoBase: 1500, custoAcrescimo: 700, custoTampao: 600 },
+    { sigla: 'TL', descricao: 'Terminal de limpeza', profBase: 1.5, custoBase: 450, custoAcrescimo: 150, custoTampao: 150 },
+    { sigla: 'CP', descricao: 'Caixa de passagem', profBase: 1, custoBase: 700, custoAcrescimo: 500, custoTampao: 300 },
+    // PV com tubo de queda: base sem código (a do SINAPI não inclui o tubo de queda)
+    { sigla: 'TQ', descricao: 'PV com tubo de queda', profBase: 1.35, custoBase: 3300, custoAcrescimo: 1100, custoTampao: 900, codigoAcrescimo: '97983', codigoTampao: '6240' },
+    { sigla: 'TIL', descricao: 'Tubo de inspeção e limpeza', profBase: 1.5, custoBase: 550, custoAcrescimo: 150, custoTampao: 150 },
   ],
   pavimentos: [
     // 97636: DEMOLIÇÃO PARCIAL DE PAVIMENTO ASFÁLTICO, DE FORMA MECANIZADA, SEM REAPROVEITAMENTO (m²)
-    { id: 'asfalto', nome: 'Asfáltico', retirada: 25, recomposicao: 110, codigoRetirada: '97636' },
-    { id: 'paralelepipedo', nome: 'Paralelepípedo', retirada: 15, recomposicao: 60 },
-    { id: 'bloquete', nome: 'Bloco intertravado', retirada: 12, recomposicao: 55 },
+    // 102098: RECOMPOSIÇÃO DE REVESTIMENTO EM CONCRETO ASFÁLTICO (AQUISIÇÃO EM USINA), PARA O FECHAMENTO DE VALAS
+    // - INCLUSO DEMOLIÇÃO DO PAVIMENTO (m³): por isso sem item de retirada à parte
+    {
+      id: 'asfalto',
+      nome: 'Asfáltico',
+      retirada: 25,
+      recomposicao: 2200,
+      unidadeRecomposicao: 'm3',
+      recomposicaoIncluiRetirada: true,
+      codigoRetirada: '97636',
+      codigoRecomposicao: '102098',
+    },
+    // 101817: RECOMPOSIÇÃO DE PAVIMENTO EM PARALELEPÍPEDOS, REJUNTAMENTO COM PÓ DE PEDRA, COM REAPROVEITAMENTO,
+    // PARA O FECHAMENTO DE VALAS - INCLUSO RETIRADA E COLOCAÇÃO DO MATERIAL (m²)
+    { id: 'paralelepipedo', nome: 'Paralelepípedo', retirada: 15, recomposicao: 60, recomposicaoIncluiRetirada: true, codigoRecomposicao: '101817' },
+    // 102988: RECOMPOSIÇÃO DE PAVIMENTO EM PISO INTERTRAVADO, COM REAPROVEITAMENTO DOS BLOCOS, PARA FECHAMENTO DE VALAS
+    // - INCLUSO RETIRADA E COLOCAÇÃO DO MATERIAL (m²)
+    { id: 'bloquete', nome: 'Bloco intertravado', retirada: 12, recomposicao: 55, recomposicaoIncluiRetirada: true, codigoRecomposicao: '102988' },
     { id: 'concreto', nome: 'Concreto', retirada: 35, recomposicao: 140 },
     { id: 'cimentado', nome: 'Calçada cimentada', retirada: 20, recomposicao: 70, passeio: true },
     { id: 'gramado', nome: 'Gramado', retirada: 0, recomposicao: 15, passeio: true },
@@ -131,7 +165,7 @@ export const BANCO_PADRAO: BancoCustos = {
     { id: 'blindagem-pesada', nome: 'Blindagem pesada', classe: 'especial', profMin: 3, profMax: 5.99, custo: 80, codigo: '101604' }, // TIPO BLINDAGEM, PROF. 3,0 A 4,5 M, LARGURA < 1,5 M (execução, não inclui material)
     { id: 'estaca-prancha', nome: 'Estaca-prancha', classe: 'metalico', profMin: 6, profMax: 99, custo: 150 },
   ],
-  escavacao: [45, 55, 70, 90],
+  escavacao: ESCAVACAO_PADRAO,
   reaterro: 35,
   // 93378: REATERRO MECANIZADO DE VALA COM RETROESCAVADEIRA, LARGURA ATÉ 0,8 M, PROFUNDIDADE ATÉ 1,5 M,
   // COM SOLO (SEM SUBSTITUIÇÃO) DE 1ª CATEGORIA, COM COMPACTADOR DE SOLOS DE PERCUSSÃO (m³)
@@ -147,7 +181,10 @@ export const BANCO_PADRAO: BancoCustos = {
     subBase: { preco: 120 },
     // 101849: RECOMPOSIÇÃO DE BASE E OU SUB-BASE PARA FECHAMENTO DE VALAS DE BRITA GRADUADA SIMPLES (m³)
     base: { preco: 180, codigo: '101849' },
-    botaFora: { preco: 30 },
+    // 100977: CARGA, MANOBRA E DESCARGA DE SOLOS E MATERIAIS GRANULARES EM CAMINHÃO BASCULANTE 6 M³ (m³)
+    botaFora: { preco: 8, codigo: '100977' },
+    // 97914: TRANSPORTE COM CAMINHÃO BASCULANTE DE 6 M³, EM VIA URBANA PAVIMENTADA, DMT ATÉ 30 KM (m³×km)
+    transporte: { preco: 2.2, codigo: '97914' },
   },
   bdi: 25,
   pavimentoPadraoId: 'asfalto',
@@ -167,8 +204,9 @@ export const BANCO_PADRAO: BancoCustos = {
 // referência do usuário: trocados pelo padrão atual ao abrir o projeto.
 const CODIGOS_SUBSTITUIDOS = new Set(['101596'])
 
-export function completarCodigos(b: BancoCustos): BancoCustos {
+export function completarCodigos(banco: BancoCustos): BancoCustos {
   const P = BANCO_PADRAO
+  const b = migrarBanco(banco)
   const vazio = (c: string | null | undefined) => !c?.trim()
   return {
     ...b,
@@ -182,7 +220,15 @@ export function completarCodigos(b: BancoCustos): BancoCustos {
           }
         : t
     }),
-    pvs: b.pvs.map((p) => ({ ...p, codigo: vazio(p.codigo) ? (P.pvs.find((x) => x.sigla === p.sigla)?.codigo ?? null) : p.codigo })),
+    pvs: b.pvs.map((p) => {
+      const d = P.pvs.find((x) => x.sigla === p.sigla)
+      return {
+        ...p,
+        codigoBase: vazio(p.codigoBase) ? (d?.codigoBase ?? null) : p.codigoBase,
+        codigoAcrescimo: vazio(p.codigoAcrescimo) ? (d?.codigoAcrescimo ?? null) : p.codigoAcrescimo,
+        codigoTampao: vazio(p.codigoTampao) ? (d?.codigoTampao ?? null) : p.codigoTampao,
+      }
+    }),
     pavimentos: b.pavimentos.map((p) => {
       const d = P.pavimentos.find((x) => x.id === p.id)
       return {
@@ -192,7 +238,7 @@ export function completarCodigos(b: BancoCustos): BancoCustos {
       }
     }),
     escoramentos: b.escoramentos.map((e) => ({ ...e, codigo: vazio(e.codigo) || CODIGOS_SUBSTITUIDOS.has(e.codigo!) ? (P.escoramentos.find((x) => x.id === e.id)?.codigo ?? null) : e.codigo })),
-    codigosEscavacao: [0, 1, 2, 3].map((i) => (vazio(b.codigosEscavacao?.[i]) ? (P.codigosEscavacao?.[i] ?? null) : b.codigosEscavacao![i])),
+    escavacao: b.escavacao.map((linha, i) => linha.map((x, j) => ({ ...x, codigo: vazio(x.codigo) ? (P.escavacao[i]?.[j]?.codigo ?? null) : x.codigo }))),
     codigoReaterro: vazio(b.codigoReaterro) ? (P.codigoReaterro ?? null) : b.codigoReaterro,
     servicos: Object.fromEntries(
       Object.entries({ ...P.servicos, ...b.servicos }).map(([k, v]) => [
@@ -201,4 +247,46 @@ export function completarCodigos(b: BancoCustos): BancoCustos {
       ]),
     ) as BancoCustos['servicos'],
   }
+}
+
+/** Preços padrão de versões anteriores (para reconhecer o que o usuário não alterou). */
+const PV_CUSTO_ANTIGO: Record<string, number> = { PV: 1500, PI: 900, TL: 400, CP: 600, TQ: 1900, TIL: 500 }
+const RECOMPOSICAO_ANTIGA: Record<string, number> = { asfalto: 110, paralelepipedo: 60, bloquete: 55 }
+
+/**
+ * Converte bancos salvos em versões anteriores para o modelo SINAPI:
+ * escavação por faixa de profundidade média × largura, PV como base +
+ * acréscimo + tampão e recomposição asfáltica em m³. Valores que o usuário
+ * não tinha alterado passam aos novos padrões; os alterados são mantidos.
+ */
+export function migrarBanco(b: BancoCustos): BancoCustos {
+  const P = BANCO_PADRAO
+  let escavacao = b.escavacao as unknown
+  if (!Array.isArray(escavacao) || !Array.isArray(escavacao[0])) {
+    const antigo = Array.isArray(escavacao) && escavacao.every((v) => typeof v === 'number') ? (escavacao as number[]) : null
+    const igualPadrao = antigo && [45, 55, 70, 90].every((v, i) => antigo[i] === v)
+    // faixas antigas 0–2 / 2–4 / 4–6 / >6 m → até 1,5 / 1,5–3 / 3–4,5 / 4,5–6 / >6 m
+    const mapa = [0, 0, 1, 2, 3]
+    escavacao = P.escavacao.map((linha, i) =>
+      linha.map((x) => ({ ...x, preco: antigo && !igualPadrao ? (antigo[mapa[i]] ?? x.preco) : x.preco })),
+    )
+  }
+  const pvs: TipoPV[] = b.pvs.map((p) => {
+    if (p.custoBase != null) return p
+    const d = P.pvs.find((x) => x.sigla === p.sigla)
+    if (d && (p.custoPorMetro == null || p.custoPorMetro === PV_CUSTO_ANTIGO[p.sigla])) return { ...d, descricao: p.descricao || d.descricao }
+    return { ...p, profBase: 0, custoBase: 0, custoAcrescimo: p.custoPorMetro ?? 0, custoTampao: 0, codigoAcrescimo: p.codigo ?? null }
+  })
+  const pavimentos: Pavimento[] = b.pavimentos.map((p) => {
+    if (p.unidadeRecomposicao != null || p.recomposicaoIncluiRetirada != null) return p
+    const d = P.pavimentos.find((x) => x.id === p.id)
+    if (!d || p.recomposicao !== RECOMPOSICAO_ANTIGA[p.id]) return p
+    return {
+      ...p,
+      recomposicao: d.recomposicao,
+      unidadeRecomposicao: d.unidadeRecomposicao,
+      recomposicaoIncluiRetirada: d.recomposicaoIncluiRetirada,
+    }
+  })
+  return { ...b, escavacao: escavacao as CustoCodigo[][], pvs, pavimentos }
 }

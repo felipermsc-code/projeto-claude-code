@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dimensionar } from './dimensionamento'
-import { BANCO_PADRAO, completarCodigos, MATERIAIS_PADRAO, PARAMETROS_PADRAO } from './padroes'
-import { camadasVala, definirCodigoItem, escoramentoAutomatico, PREMISSAS_PADRAO, larguraVala, orcar, volumesPorFaixa } from './quantitativos'
+import { BANCO_PADRAO, completarCodigos, MATERIAIS_PADRAO, migrarBanco, PARAMETROS_PADRAO } from './padroes'
+import { camadasVala, definirCodigoItem, escoramentoAutomatico, PREMISSAS_PADRAO, faixaEscavacao, faixaLargura, larguraVala, orcar, type BancoCustos } from './quantitativos'
 import type { No, Rede } from './tipos'
 
 const no = (id: string, x: number, cota: number): No => ({
@@ -34,17 +34,12 @@ describe('largura de vala (tabelas do manual)', () => {
   })
 })
 
-describe('volumes por faixa de profundidade', () => {
-  it('vala de profundidade constante cai numa faixa só', () => {
-    const v = volumesPorFaixa(10, 1, 1.5, 1.5)
-    expect(v[0]).toBeCloseTo(15, 6)
-    expect(v[1]).toBe(0)
+describe('faixas SINAPI da escavação', () => {
+  it('profundidade média: até 1,5 / 1,5–3 / 3–4,5 / 4,5–6 / acima de 6 m', () => {
+    expect([1, 1.5, 1.51, 3, 3.2, 4.5, 5, 6, 7].map(faixaEscavacao)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4])
   })
-  it('vala de 1 a 3 m: soma = volume total, e parte acima de 2 m cai na 2ª faixa', () => {
-    const v = volumesPorFaixa(100, 1, 1, 3)
-    expect(v[0] + v[1]).toBeCloseTo(200, 3)
-    // faixa 2–4 m: triângulo de 50 m × 1 m de altura → 25 m³
-    expect(v[1]).toBeCloseTo(25, 1)
+  it('largura: menor que 0,8 / 0,8–1,5 / 1,5–2,5 m', () => {
+    expect([0.65, 0.8, 1.2, 1.5, 1.8, 3].map(faixaLargura)).toEqual([0, 1, 1, 1, 2, 2])
   })
 })
 
@@ -99,10 +94,50 @@ describe('orçamento', () => {
     expect(forn.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(160, 1)
   })
 
-  it('PVs cobrados por metro de profundidade', () => {
-    const pvs = o.itens.filter((i) => i.grupo.startsWith('Poços'))
-    const prof = res.nos.reduce((s, n) => s + n.profundidade, 0)
-    expect(pvs.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(prof, 6)
+  it('PVs como no SINAPI: base + acréscimo além de 1,35 m + tampão', () => {
+    const q = (pre: string) => o.itens.filter((i) => i.chave.startsWith(pre)).reduce((s, i) => s + i.quantidade, 0)
+    const acresc = res.nos.reduce((s, n) => s + Math.max(0, n.profundidade - 1.35), 0)
+    expect(q('pv-base|')).toBe(res.nos.length)
+    expect(q('pv-tampao|')).toBe(res.nos.length)
+    expect(q('pv-acresc|')).toBeCloseTo(acresc, 6)
+    const base = o.itens.find((i) => i.chave === 'pv-base|PV')!
+    expect(base.codigo).toBe('98410')
+    expect(base.unidade).toBe('un')
+  })
+
+  it('escavação: uma composição SINAPI por trecho pela profundidade média e largura', () => {
+    const esc = o.itens.filter((i) => i.chave.startsWith('escavacao|'))
+    expect(esc.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(o.trechos.reduce((s, q) => s + q.escavacao, 0), 6)
+    for (const q of o.trechos) {
+      const it = esc.find((i) => i.chave === `escavacao|${q.faixaEscavacao}|${q.faixaLargura}`)!
+      expect(it.observacao).toContain('profundidade média')
+      expect(it.codigo).toBe(BANCO_PADRAO.escavacao[q.faixaEscavacao][q.faixaLargura].codigo ?? '')
+    }
+  })
+
+  it('bota-fora em carga (m³) + transporte (m³×km) pela DMT', () => {
+    const carga = o.itens.find((i) => i.chave === 'bota-fora')!
+    const tr = o.itens.find((i) => i.chave === 'transporte')!
+    expect(tr.quantidade).toBeCloseTo(carga.quantidade * 10, 6)
+    expect(tr.unidade).toBe('m³×km')
+    expect([carga.codigo, tr.codigo]).toEqual(['100977', '97914'])
+    expect(tr.observacao).toContain('DMT de 10,00 km')
+  })
+
+  it('recomposição asfáltica em m³ e sem retirada à parte (102098 inclui a demolição)', () => {
+    const rec = o.itens.find((i) => i.chave === 'pav-recomp|asfalto')!
+    const area = o.trechos.filter((q) => q.pavimentoId === 'asfalto').reduce((s, q) => s + q.areaPavimento, 0)
+    expect(area).toBeGreaterThan(0)
+    expect(rec.unidade).toBe('m³')
+    expect(rec.quantidade).toBeCloseTo(area * 0.05, 6)
+    expect(rec.codigo).toBe('102098')
+    expect(o.itens.some((i) => i.chave === 'pav-retirada|asfalto')).toBe(false)
+    expect(rec.observacao).toContain('inclui a demolição')
+  })
+
+  it('custo por trecho soma ao custo direto dos itens (sem PVs)', () => {
+    const semPv = o.itens.filter((i) => !i.grupo.startsWith('Poços')).reduce((s, i) => s + i.total, 0)
+    expect(o.trechos.reduce((s, q) => s + q.custoDireto, 0)).toBeCloseTo(semPv, 4)
   })
 
   it('rede existente fica fora do orçamento', () => {
@@ -146,6 +181,29 @@ describe('orçamento', () => {
     expect(b.codigoReaterro).toBe('11111')
     expect(b.tubos.find((t) => t.materialId === 'pvc' && t.diametro === 200)?.codigoAssentamento).toBe('90735')
     expect(b.servicos.base).toEqual({ preco: 1, codigo: '101849' })
+  })
+
+  it('converte banco de versão anterior para o modelo SINAPI', () => {
+    const antigo = {
+      ...BANCO_PADRAO,
+      escavacao: [50, 60, 70, 90],
+      pvs: [
+        { sigla: 'PV', descricao: 'Poço de visita', custoPorMetro: 1500 },
+        { sigla: 'XX', descricao: 'Especial', custoPorMetro: 777, codigo: '123' },
+      ],
+      pavimentos: [
+        { id: 'asfalto', nome: 'Asfáltico', retirada: 25, recomposicao: 110 },
+        { id: 'concreto', nome: 'Concreto', retirada: 35, recomposicao: 150 },
+      ],
+    } as unknown as BancoCustos
+    const b = migrarBanco(antigo)
+    expect(b.escavacao).toHaveLength(5)
+    expect(b.escavacao.map((l) => l[0].preco)).toEqual([50, 50, 60, 70, 90])
+    expect(b.pvs[0]).toMatchObject({ profBase: 1.35, codigoBase: '98410', codigoTampao: '6240' })
+    expect(b.pvs[1]).toMatchObject({ profBase: 0, custoBase: 0, custoAcrescimo: 777, codigoAcrescimo: '123' })
+    expect(b.pavimentos[0]).toMatchObject({ unidadeRecomposicao: 'm3', recomposicaoIncluiRetirada: true, recomposicao: 2200 })
+    expect(b.pavimentos[1].unidadeRecomposicao).toBeUndefined()
+    expect(completarCodigos(antigo).pavimentos[0].codigoRecomposicao).toBe('102098')
   })
 
   it('troca o código antigo da blindagem pelo da tabela SINAPI de referência', () => {
