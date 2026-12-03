@@ -71,7 +71,7 @@ export default function DialogoSinapi({ aoFechar }: { aoFechar: () => void }) {
           </button>
         </h2>
         <p className="nota">
-          1) Informe os códigos SINAPI nos itens do banco de custos (colunas “Cód. SINAPI”). 2) Baixe no site da Caixa a planilha de preços do
+          1) Informe os códigos SINAPI nos itens de Parâmetros → Custos (colunas “Cód. SINAPI”). 2) Baixe no site da Caixa a planilha de preços do
           mês (insumos e/ou composições sintéticas) e escolha-a aqui. Os preços dos itens com código são substituídos pelos da planilha.
         </p>
         <p className="nota">

@@ -41,7 +41,8 @@ function linhasTubos(materiais: Material[], tubos: PrecoTubo[]): PrecoTubo[] {
   )
 }
 
-export default function BancoCustosView() {
+/** Editor do banco: `materiais` (tubos para o cálculo) ou `custos` (preços, BDI, SINAPI). */
+export default function BancoCustosView({ parte }: { parte: 'materiais' | 'custos' }) {
   const banco = useProjeto((s) => s.projeto.banco)
   const materiais = useProjeto((s) => s.projeto.materiais)
   const atualizarBanco = useProjeto((s) => s.atualizarBanco)
@@ -71,8 +72,53 @@ export default function BancoCustosView() {
     }
   }
 
+  if (parte === 'materiais')
+    return (
+      <div className="banco">
+        <p className="nota">
+          Materiais usados no cálculo hidráulico (n de Manning, rugosidade k) e diâmetros comerciais disponíveis. Os preços de cada diâmetro ficam na aba Custos.
+        </p>
+      <section>
+          <h3>Materiais dos tubos</h3>
+          <TabelaEditavel<Material>
+            linhas={materiais}
+            chave={(m) => m.id}
+            aoMudar={(novas) => atualizarMateriais(() => novas)}
+            aoRemover={
+              materiais.length > 1
+                ? (i) => confirm(`Remover o material ${materiais[i].nome} e seus diâmetros?`) && atualizarMateriais((ms) => ms.filter((_, j) => j !== i))
+                : undefined
+            }
+            colunas={[
+              { titulo: 'Material', tipo: 'texto', largura: 220, get: (m) => m.nome, set: (m, v) => ({ ...m, nome: v }) },
+              { titulo: 'n Manning', tipo: 'numero', get: (m) => m.n, set: (m, v) => ({ ...m, n: v }) },
+              { titulo: 'k (mm)', tipo: 'numero', get: (m) => m.kMm, set: (m, v) => ({ ...m, kMm: v }) },
+              { titulo: 'Tabela de vala', tipo: 'select', opcoes: TABELAS, get: (m) => m.tabelaVala ?? 'pvc', set: (m, v) => ({ ...m, tabelaVala: v as TabelaVala }) },
+              {
+                titulo: 'Diâmetros disponíveis (mm)',
+                tipo: 'texto',
+                largura: 280,
+                get: (m) => m.diametros.join(', '),
+                set: (m, v) => {
+                  const ds = [...new Set(v.split(/[;,\s]+/).map(Number).filter((d) => d > 0))].sort((a, b) => a - b)
+                  return ds.length ? { ...m, diametros: ds } : m
+                },
+              },
+            ]}
+          />
+          <button
+            className="adicionar"
+            onClick={() => atualizarMateriais((ms) => [...ms, { id: idNovo('m'), nome: 'Novo material', n: 0.013, kMm: 1, diametros: [150, 200], tabelaVala: 'pvc' }])}
+          >
+            + Material
+          </button>
+        </section>
+
+      </div>
+    )
+
   return (
-    <div className="tabela-wrap banco">
+    <div className="banco">
       <div className="aviso-faixa">
         {banco.referenciaSinapi && (
           <>
@@ -167,42 +213,6 @@ export default function BancoCustosView() {
             </select>
           </label>
         </div>
-      </section>
-
-      <section>
-        <h3>Materiais dos tubos</h3>
-        <TabelaEditavel<Material>
-          linhas={materiais}
-          chave={(m) => m.id}
-          aoMudar={(novas) => atualizarMateriais(() => novas)}
-          aoRemover={
-            materiais.length > 1
-              ? (i) => confirm(`Remover o material ${materiais[i].nome} e seus diâmetros?`) && atualizarMateriais((ms) => ms.filter((_, j) => j !== i))
-              : undefined
-          }
-          colunas={[
-            { titulo: 'Material', tipo: 'texto', largura: 220, get: (m) => m.nome, set: (m, v) => ({ ...m, nome: v }) },
-            { titulo: 'n Manning', tipo: 'numero', get: (m) => m.n, set: (m, v) => ({ ...m, n: v }) },
-            { titulo: 'k (mm)', tipo: 'numero', get: (m) => m.kMm, set: (m, v) => ({ ...m, kMm: v }) },
-            { titulo: 'Tabela de vala', tipo: 'select', opcoes: TABELAS, get: (m) => m.tabelaVala ?? 'pvc', set: (m, v) => ({ ...m, tabelaVala: v as TabelaVala }) },
-            {
-              titulo: 'Diâmetros disponíveis (mm)',
-              tipo: 'texto',
-              largura: 280,
-              get: (m) => m.diametros.join(', '),
-              set: (m, v) => {
-                const ds = [...new Set(v.split(/[;,\s]+/).map(Number).filter((d) => d > 0))].sort((a, b) => a - b)
-                return ds.length ? { ...m, diametros: ds } : m
-              },
-            },
-          ]}
-        />
-        <button
-          className="adicionar"
-          onClick={() => atualizarMateriais((ms) => [...ms, { id: idNovo('m'), nome: 'Novo material', n: 0.013, kMm: 1, diametros: [150, 200], tabelaVala: 'pvc' }])}
-        >
-          + Material
-        </button>
       </section>
 
       <section>

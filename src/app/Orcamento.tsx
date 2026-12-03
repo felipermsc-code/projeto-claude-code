@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { FAIXAS_ESCAVACAO } from '../engine'
 import { baixarArquivo } from './arquivo'
-import BancoCustosView from './BancoCustos'
 import { fmt, moeda, useOrcamento } from './resultado'
 import { useProjeto } from './store'
 
@@ -13,7 +12,7 @@ function csv(linhas: (string | number)[][]) {
   return new Blob(['﻿' + linhas.map((l) => l.map(esc).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' })
 }
 
-type Vista = 'planilha' | 'trechos' | 'banco'
+type Vista = 'planilha' | 'trechos'
 function SeletorVista({ vista, setVista }: { vista: Vista; setVista: (v: Vista) => void }) {
   return (
     <div className="segmentado">
@@ -23,28 +22,16 @@ function SeletorVista({ vista, setVista }: { vista: Vista; setVista: (v: Vista) 
       <button className={vista === 'trechos' ? 'ativo' : ''} onClick={() => setVista('trechos')}>
         Quantitativos por trecho
       </button>
-      <button className={vista === 'banco' ? 'ativo' : ''} onClick={() => setVista('banco')}>
-        Preços e materiais
-      </button>
     </div>
   )
 }
 
 export default function Orcamento() {
-  const [vista, setVista] = useState<'planilha' | 'trechos' | 'banco'>('planilha')
+  const [vista, setVista] = useState<Vista>('planilha')
   const o = useOrcamento()
   const nome = useProjeto((s) => s.projeto.nome)
   const bdi = useProjeto((s) => s.projeto.banco.bdi)
 
-  if (vista === 'banco')
-    return (
-      <div className="orc-banco">
-        <div className="barra-tabela perfil-barra pad-barra">
-          <SeletorVista vista={vista} setVista={setVista} />
-        </div>
-        <BancoCustosView />
-      </div>
-    )
   if (!o.trechos.length) return <p className="vazio pad">Sem quantitativos: trace e dimensione a rede primeiro.</p>
 
   return (
@@ -53,7 +40,7 @@ export default function Orcamento() {
         <SeletorVista vista={vista} setVista={setVista} />
       </div>
       <div className="aviso-faixa">
-        Preços vindos do <b>banco de custos</b> do projeto. Se você ainda não os atualizou, os valores são apenas ilustrativos.
+        Preços do banco de custos do projeto (<b>Parâmetros → Custos</b>). Se você ainda não os atualizou, os valores são apenas ilustrativos.
         {o.avisos.map((a) => (
           <div key={a}>⚠ {a}</div>
         ))}

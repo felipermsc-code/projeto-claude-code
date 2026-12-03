@@ -134,9 +134,11 @@ npm run build
 ### Interface
 - O usuário quer que as plantas tenham a mesma legibilidade da tela de traçado.
 - Mapa pode ser desligado ("Sem mapa"): só o CAD importado como base.
-- Banco de custos fica dentro de Orçamento → "Preços e materiais" (a aba
-  separada foi removida a pedido). Preços padrão são ilustrativos; podem ser
-  ligados ao SINAPI por código.
+- Materiais e banco de custos ficam no diálogo **Parâmetros**, abas
+  "Materiais" (n, k, diâmetros) e "Custos" (BDI, preços, SINAPI). A aba
+  Orçamento só mostra planilha e quantitativos (o cartão "Preços e materiais"
+  foi retirado a pedido). Preços padrão são ilustrativos; podem ser ligados
+  ao SINAPI por código.
 - README.md foi esvaziado de propósito pelo usuário; não recriar.
 
 ## Pendências e ideias

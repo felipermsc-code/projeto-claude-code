@@ -171,7 +171,7 @@ export default function App() {
           </button>
         </div>
         <button className="primario" onClick={() => setParametros(true)}>
-          Parâmetros de cálculo
+          Parâmetros
         </button>
         <div className="espaco" />
         <Status />

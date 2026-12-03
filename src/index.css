@@ -790,12 +790,6 @@ button.ativo-toggle {
   flex: none;
   margin-bottom: 12px;
 }
-.orc-banco {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
 .pad-barra {
   padding: 12px 12px 0;
 }
@@ -804,4 +798,7 @@ input.fixado {
   border-color: var(--primaria);
   background: #eef5ff;
   font-weight: 600;
+}
+.modal.largo {
+  width: min(1180px, 100%);
 }

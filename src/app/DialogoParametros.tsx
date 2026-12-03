@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { PARAMETROS_PADRAO, vazaoMedia, type DadosEtapa, type ParametrosCalculo } from '../engine'
+import BancoCustosView from './BancoCustos'
 import { CampoNumero } from './campos'
 import { fmt } from './resultado'
 import { useProjeto } from './store'
 
-type Aba = 'consumo' | 'gerais' | 'criterios'
+type Aba = 'consumo' | 'gerais' | 'criterios' | 'materiais' | 'custos'
 
 function Campo({
   rotulo,
@@ -36,9 +37,9 @@ export default function DialogoParametros({ aoFechar }: { aoFechar: () => void }
 
   return (
     <div className="modal-fundo" onClick={aoFechar}>
-      <div className="modal" role="dialog" aria-label="Parâmetros de cálculo" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal${aba === 'materiais' || aba === 'custos' ? ' largo' : ''}`} role="dialog" aria-label="Parâmetros" onClick={(e) => e.stopPropagation()}>
         <h2>
-          Parâmetros de cálculo
+          Parâmetros
           <button className="fechar" onClick={aoFechar} aria-label="Fechar">
             ×
           </button>
@@ -49,6 +50,8 @@ export default function DialogoParametros({ aoFechar }: { aoFechar: () => void }
               ['consumo', 'Dados de consumo'],
               ['gerais', 'Dados gerais'],
               ['criterios', 'Critérios de cálculo'],
+              ['materiais', 'Materiais'],
+              ['custos', 'Custos'],
             ] as [Aba, string][]
           ).map(([k, t]) => (
             <button key={k} className={aba === k ? 'ativo' : ''} onClick={() => setAba(k)}>
@@ -140,14 +143,16 @@ export default function DialogoParametros({ aoFechar }: { aoFechar: () => void }
           </div>
         )}
 
+        {(aba === 'materiais' || aba === 'custos') && <BancoCustosView parte={aba} />}
+
         <div className="acoes rodape">
-          <button
+          {aba !== 'materiais' && aba !== 'custos' && <button
             onClick={() => {
               if (confirm('Restaurar todos os parâmetros para os valores padrão?')) atualizar(structuredClone(PARAMETROS_PADRAO))
             }}
           >
             Restaurar padrões
-          </button>
+          </button>}
           <span className="nota">O cálculo é refeito automaticamente a cada alteração.</span>
           <button className="primario" onClick={aoFechar}>
             Fechar
