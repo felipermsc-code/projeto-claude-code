@@ -3,8 +3,9 @@ import maplibregl, { type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BaseTopografica } from '../engine'
-import { deUTM, type FusoUTM } from './geo'
+import { deUTM, paraUTM, type FusoUTM } from './geo'
 import PainelBase from './PainelBase'
+import { rotuloPadrao } from './plantas'
 import { desenharRotulo, idRotulo, PREFIXO_ROTULO } from './rotuloPV'
 import { cotasPorRelevo } from './relevo'
 import { fmt, statusPorTrecho, usePlanoEscavacao, useResultado } from './resultado'
@@ -101,6 +102,9 @@ export default function MapView() {
   const plano = usePlanoEscavacao()
   const [mostrarValas, setMostrarValas] = useState(false)
   const berco = useProjeto((s) => s.projeto.parametros.alturaBerco)
+  const rotulos = useProjeto((s) => s.projeto.rotulos)
+  // zoom arredondado: os rótulos são redesenhados quando o zoom muda
+  const [zoomR, setZoomR] = useState(0)
   const carga = useProjeto((s) => s.carga)
   const base = useProjeto((s) => s.projeto.base)
   const fuso = useProjeto((s) => s.projeto.fuso)
@@ -272,8 +276,9 @@ export default function MapView() {
         minzoom: 15,
         layout: {
           'icon-image': ['get', 'rotulo'],
-          'icon-anchor': 'left',
-          'icon-offset': [10, 0],
+          'icon-anchor': 'center',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
         },
       })
       setPronto(true)
@@ -314,11 +319,38 @@ export default function MapView() {
     m.on('dblclick', () => useProjeto.getState().pararTracado())
 
     let arrastando: string | null = null
+    m.on('zoomend', () => setZoomR(Math.round(m.getZoom() * 4) / 4))
+
+    // rótulo de PV sob o cursor (área do bloco junto à ponta da linha de chamada)
+    let arrastandoRotulo: { id: string; gx: number; gy: number; inicio: boolean } | null = null
+    const rotuloSob = (e: MapMouseEvent) => {
+      if (m.getZoom() < 15) return null
+      const st = useProjeto.getState()
+      for (const n of [...st.projeto.rede.nos].reverse()) {
+        if (n.lon == null) continue
+        const p = m.project([n.lon, n.lat!])
+        const v = vetorRotulo(st.projeto.rotulos?.[n.id], n.lat!, m.getZoom())
+        const ax = p.x + v.lx
+        const ay = p.y + v.ly
+        const dentroX = v.lx < 0 ? e.point.x >= ax - 110 && e.point.x <= ax + 4 : e.point.x >= ax - 4 && e.point.x <= ax + 110
+        if (dentroX && e.point.y >= ay - 30 && e.point.y <= ay + 18) return { id: n.id, gx: e.point.x - ax, gy: e.point.y - ay }
+      }
+      return null
+    }
+
     m.on('mousedown', (e) => {
       const st = useProjeto.getState()
       if (st.ferramenta !== 'selecionar' || !m.getLayer('nos-circulo')) return
       const no = noSob(e)
-      if (!no) return
+      if (!no) {
+        const r = rotuloSob(e)
+        if (r) {
+          e.preventDefault()
+          arrastandoRotulo = { ...r, inicio: true }
+          m.getCanvas().style.cursor = 'move'
+        }
+        return
+      }
       e.preventDefault()
       arrastando = no
       st.marcarHistorico()
@@ -329,6 +361,18 @@ export default function MapView() {
       const st = useProjeto.getState()
       if (arrastando) {
         st.moverNo(arrastando, e.lngLat.lng, e.lngLat.lat)
+        return
+      }
+      if (arrastandoRotulo) {
+        const r = arrastandoRotulo
+        const n = st.projeto.rede.nos.find((x) => x.id === r.id)
+        const f = st.projeto.fuso
+        if (n && f) {
+          const ll = m.unproject([e.point.x - r.gx, e.point.y - r.gy])
+          const { x, y } = paraUTM(f, ll.lng, ll.lat)
+          st.moverRotulo(r.id, x - n.x, y - n.y, r.inicio)
+          r.inicio = false
+        }
         return
       }
       if (!m.getLayer('nos-circulo')) return
@@ -349,6 +393,10 @@ export default function MapView() {
       m.getCanvas().style.cursor = sobre ? 'pointer' : st.ferramenta === 'tracar' ? 'crosshair' : ''
     })
     m.on('mouseup', () => {
+      if (arrastandoRotulo) {
+        arrastandoRotulo = null
+        m.getCanvas().style.cursor = ''
+      }
       if (arrastando) {
         useProjeto.getState().finalizarArrasto(arrastando)
         arrastando = null
@@ -408,6 +456,7 @@ export default function MapView() {
               ct: n.cotaTerreno == null ? null : fmt(n.cotaTerreno, 3),
               cf: r ? fmt(r.cotaFundo, 3) : null,
               h: r ? fmt(r.profundidade + berco, 2) : null,
+              ...vetorRotulo(rotulos?.[n.id], n.lat!, m.getZoom()),
             }),
           },
           geometry: { type: 'Point', coordinates: [n.lon!, n.lat!] },
@@ -416,7 +465,7 @@ export default function MapView() {
     ;(m.getSource('trechos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: trechos })
     ;(m.getSource('nos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: pontos })
     if (!tracandoDe) (m.getSource('guia') as GeoJSONSource).setData(VAZIO)
-  }, [pronto, rede, resultado, selecao, tracandoDe, berco])
+  }, [pronto, rede, resultado, selecao, tracandoDe, berco, rotulos, zoomR])
 
   // planta de escavação → mapa
   useEffect(() => {
@@ -637,4 +686,21 @@ function baseParaGeoJSON(base: BaseTopografica, fuso: FusoUTM) {
   )
   const limites: [[number, number], [number, number]] | null = Number.isFinite(o) ? [[o, s], [l, n]] : null
   return { curvas, ruas, pontos, limites }
+}
+
+/**
+ * Vetor (px de tela) do PV até a ponta da linha de chamada do rótulo, a
+ * partir do deslocamento salvo em metros. No traçado o rótulo tem tamanho
+ * fixo na tela; o comprimento é limitado para continuar legível em qualquer zoom.
+ */
+function vetorRotulo(off: { dx: number; dy: number } | undefined, lat: number, zoom: number) {
+  const o = off ?? rotuloPadrao(1000)
+  const mpp = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom)
+  let lx = o.dx / mpp
+  let ly = -o.dy / mpp
+  const L = Math.hypot(lx, ly) || 1
+  const alvo = Math.min(140, Math.max(28, L))
+  lx = (lx / L) * alvo
+  ly = (ly / L) * alvo
+  return { lx: Math.round(lx / 2) * 2, ly: Math.round(ly / 2) * 2 }
 }

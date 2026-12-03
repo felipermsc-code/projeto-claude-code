@@ -27,12 +27,21 @@ type Vista = { s: number; tx: number; ty: number }
  * contorno branco (ocultos quando pequenos demais para ler). Roda do mouse
  * aproxima; arrastar move.
  */
-export function VisualizadorDesenho({ desenho }: { desenho: Desenho }) {
+export function VisualizadorDesenho({
+  desenho,
+  aoMoverRotulo,
+}: {
+  desenho: Desenho
+  /** arraste de rótulo de PV: novo deslocamento (m) em relação ao PV; `inicio` no primeiro movimento */
+  aoMoverRotulo?: (noId: string, dx: number, dy: number, inicio: boolean) => void
+}) {
   const lim = useMemo(() => desenho.limites(), [desenho])
   const caixa = useRef<HTMLDivElement>(null)
   const [tam, setTam] = useState({ w: 800, h: 500 })
   const [vista, setVista] = useState<Vista | null>(null)
   const arraste = useRef<{ x: number; y: number; v: Vista } | null>(null)
+  const arrasteRotulo = useRef<{ noId: string; nx: number; ny: number; gx: number; gy: number; iniciado: boolean } | null>(null)
+  const [sobreRotulo, setSobreRotulo] = useState(false)
 
   useEffect(() => {
     const el = caixa.current
@@ -49,10 +58,22 @@ export function VisualizadorDesenho({ desenho }: { desenho: Desenho }) {
     const s = Math.min((tam.w - 40) / w, (tam.h - 40) / h)
     return { s, tx: tam.w / 2 - ((lim.x0 + lim.x1) / 2) * s, ty: tam.h / 2 + ((lim.y0 + lim.y1) / 2) * s }
   }, [lim, tam])
-  useEffect(() => setVista(ajustar()), [ajustar])
+  // enquadra automaticamente até o usuário mexer na vista (zoom, arraste ou rótulo)
+  const interagiu = useRef(false)
+  useEffect(() => {
+    if (!interagiu.current) setVista(ajustar())
+  }, [ajustar])
 
   if (!lim) return <p className="vazio pad">Nada para desenhar ainda.</p>
   const v = vista ?? ajustar()!
+  /** ponto da tela → coordenadas do desenho (m) */
+  const paraDesenho = (ev: { clientX: number; clientY: number }) => {
+    const r = caixa.current!.getBoundingClientRect()
+    return { x: (ev.clientX - r.left - v.tx) / v.s, y: -(ev.clientY - r.top - v.ty) / v.s }
+  }
+  const folga = 4 / v.s
+  const alcaEm = (x: number, y: number) =>
+    [...desenho.alcas].reverse().find((a) => x >= a.x0 - folga && x <= a.x1 + folga && y >= a.y0 - folga && y <= a.y1 + folga)
   const X = (x: number) => x * v.s + v.tx
   const Y = (y: number) => -y * v.s + v.ty
   const cor = (c: string) => COR[desenho.camadas.get(c) ?? 7] ?? '#18212c'
@@ -130,24 +151,53 @@ export function VisualizadorDesenho({ desenho }: { desenho: Desenho }) {
           const r = (ev.currentTarget as SVGSVGElement).getBoundingClientRect()
           const mx = ev.clientX - r.left
           const my = ev.clientY - r.top
+          interagiu.current = true
           const f = ev.deltaY > 0 ? 1 / 1.25 : 1.25
           setVista({ s: v.s * f, tx: mx - (mx - v.tx) * f, ty: my - (my - v.ty) * f })
         }}
+        style={{ cursor: sobreRotulo ? 'move' : undefined }}
         onPointerDown={(ev) => {
           ;(ev.currentTarget as Element).setPointerCapture?.(ev.pointerId)
+          interagiu.current = true
+          const p = paraDesenho(ev)
+          const a = aoMoverRotulo && alcaEm(p.x, p.y)
+          if (a) {
+            arrasteRotulo.current = { noId: a.noId, nx: a.nx, ny: a.ny, gx: p.x - a.ax, gy: p.y - a.ay, iniciado: false }
+            return
+          }
           arraste.current = { x: ev.clientX, y: ev.clientY, v }
         }}
         onPointerMove={(ev) => {
+          const r = arrasteRotulo.current
+          if (r && aoMoverRotulo) {
+            const p = paraDesenho(ev)
+            aoMoverRotulo(r.noId, p.x - r.gx - r.nx, p.y - r.gy - r.ny, !r.iniciado)
+            r.iniciado = true
+            return
+          }
           const a = arraste.current
           if (a) setVista({ ...a.v, tx: a.v.tx + ev.clientX - a.x, ty: a.v.ty + ev.clientY - a.y })
+          else if (aoMoverRotulo) {
+            const p = paraDesenho(ev)
+            setSobreRotulo(!!alcaEm(p.x, p.y))
+          }
         }}
-        onPointerUp={() => (arraste.current = null)}
+        onPointerUp={() => {
+          arraste.current = null
+          arrasteRotulo.current = null
+        }}
       >
         <rect width={tam.w} height={tam.h} fill="#f7f8f6" />
         <g>{linhas}</g>
         <g>{textos}</g>
       </svg>
-      <button className="ajustar" onClick={() => setVista(ajustar())}>
+      <button
+        className="ajustar"
+        onClick={() => {
+          interagiu.current = false
+          setVista(ajustar())
+        }}
+      >
         Ajustar à tela
       </button>
     </div>

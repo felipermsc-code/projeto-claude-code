@@ -20,6 +20,8 @@ export class Desenho {
   /** espessura de linha por camada (mm) */
   readonly pesos = new Map<string, number>()
   readonly entidades: Entidade[] = []
+  /** rótulos arrastáveis: PV, posição do PV e caixa do rótulo (m) */
+  readonly alcas: { noId: string; nx: number; ny: number; ax: number; ay: number; x0: number; y0: number; x1: number; y1: number }[] = []
   /** escala do tracejado (LTSCALE) */
   escalaTracejado = 1
 

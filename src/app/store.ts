@@ -26,6 +26,8 @@ export interface Projeto {
   banco: BancoCustos
   /** curvas de nível, ruas e pontos cotados importados (UTM) */
   base?: BaseTopografica
+  /** posição dos rótulos dos PVs em relação ao PV (m); fora da rede para não refazer o cálculo */
+  rotulos?: Record<string, { dx: number; dy: number }>
 }
 
 export type Ferramenta = 'selecionar' | 'tracar'
@@ -127,6 +129,8 @@ interface Estado {
   atualizarParametros: (patch: Partial<ParametrosCalculo>) => void
   atualizarBanco: (fn: (b: BancoCustos) => BancoCustos) => void
   atualizarMateriais: (fn: (m: Material[]) => Material[]) => void
+  /** desloca o rótulo do PV (m); `historico` registra um passo de desfazer */
+  moverRotulo: (id: string, dx: number, dy: number, historico: boolean) => void
   /** fim do arraste de um nó: recalcula a cota pela topografia */
   finalizarArrasto: (id: string) => void
   importarBase: (dados: Pick<BaseTopografica, 'curvas' | 'ruas' | 'pontos'>, fuso: FusoUTM, substituir: boolean) => void
@@ -301,6 +305,11 @@ export const useProjeto = create<Estado>((set, get) => ({
         },
       }
     }),
+
+  moverRotulo: (id, dx, dy, historico) => {
+    if (historico) get().marcarHistorico()
+    get().alterarSemHistorico((p) => ({ ...p, rotulos: { ...p.rotulos, [id]: { dx, dy } } }))
+  },
 
   finalizarArrasto: (id) =>
     get().alterarSemHistorico((p) =>

@@ -6,6 +6,12 @@ import type { Projeto } from './store'
 
 const br = (v: number, casas = 2) => v.toFixed(casas).replace('.', ',')
 
+/** Posição padrão do rótulo do PV (acima e à esquerda), proporcional à escala. */
+export function rotuloPadrao(escala: number) {
+  const h = 0.002 * escala
+  return { dx: -3 * h, dy: 3 * h }
+}
+
 export interface OpcoesPlanta {
   /** denominador da escala de impressão (1:escala) */
   escala: number
@@ -86,23 +92,44 @@ export function desenharPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlan
       )
   }
 
-  // PV: nome; cota do terreno sobre o traço, cota de fundo embaixo e,
-  // ao lado, a altura de escavação (profundidade + berço)
+  // PV: rótulo ligado ao PV por linha de chamada. A linha chega à ponta do
+  // traço da fração (cota do terreno em cima, cota de fundo embaixo); o nome
+  // fica acima e a altura de escavação do lado oposto à linha de chamada.
   for (const n of p.rede.nos) {
     w.circulo('ESG-PV', n.x, n.y, rPV)
     const r = resN.get(n.id)
-    const x0 = n.x + rPV * 1.6
-    const yc = n.y + rPV + h * 1.8 // centro do bloco, acima do PV
-    w.texto('ESG-TXT-PV', x0, yc + h * 1.6, h, `${r?.tipoSugerido ?? n.tipo} ${n.nome}`)
-    if (n.cotaTerreno == null) continue
-    const ct = br(n.cotaTerreno, 3)
-    const larg = h * 0.85 * 0.75 * Math.max(ct.length, r ? br(r.cotaFundo, 3).length : 0)
-    w.texto('ESG-TXT-PV', x0, yc + h * 0.25, h * 0.85, ct)
+    const off = p.rotulos?.[n.id] ?? rotuloPadrao(op.escala)
+    const ax = n.x + off.dx
+    const ay = n.y + off.dy
+    const esq = off.dx < 0 // bloco à esquerda da ponta da linha de chamada
+    const hc = h * 0.85
+    const ct = n.cotaTerreno != null ? br(n.cotaTerreno, 3) : 'sem cota'
+    const cf = r ? br(r.cotaFundo, 3) : ''
+    const nome = `${r?.tipoSugerido ?? n.tipo} ${n.nome}`
+    const wFr = hc * 0.62 * Math.max(ct.length, cf.length) + h * 0.4
+    const fx0 = esq ? ax - wFr : ax
+    const fx1 = esq ? ax : ax + wFr
+    // linha de chamada: da borda do PV até a ponta do traço
+    const L = Math.hypot(off.dx, off.dy) || 1
+    if (L > rPV) w.linha('ESG-TXT-PV', n.x + (off.dx / L) * rPV, n.y + (off.dy / L) * rPV, ax, ay)
+    w.linha('ESG-TXT-PV', fx0, ay, fx1, ay)
+    w.texto('ESG-TXT-PV', fx0 + h * 0.2, ay + h * 1.55, h, nome)
+    w.texto('ESG-TXT-PV', fx0 + h * 0.2, ay + h * 0.25, hc, ct)
+    if (cf) w.texto('ESG-TXT-PV', fx0 + h * 0.2, ay - h * 1.1, hc, cf)
+    let bx0 = fx0
+    let bx1 = Math.max(fx1, fx0 + h * 0.2 + h * 0.62 * nome.length)
     if (r) {
-      w.linha('ESG-TXT-PV', x0, yc, x0 + larg, yc)
-      w.texto('ESG-TXT-PV', x0, yc - h * 1.1, h * 0.85, br(r.cotaFundo, 3))
-      w.texto('ESG-TXT-PROF', x0 + larg + h * 0.6, yc, h * 1.2, br(r.profundidade + p.parametros.alturaBerco, 2), 0, 0, 2)
+      const alt = br(r.profundidade + p.parametros.alturaBerco, 2)
+      const ha = h * 1.2
+      if (esq) {
+        w.texto('ESG-TXT-PROF', fx0 - h * 0.5, ay, ha, alt, 0, 2, 2)
+        bx0 = fx0 - h * 0.5 - ha * 0.62 * alt.length
+      } else {
+        w.texto('ESG-TXT-PROF', fx1 + h * 0.5, ay, ha, alt, 0, 0, 2)
+        bx1 = Math.max(bx1, fx1 + h * 0.5 + ha * 0.62 * alt.length)
+      }
     }
+    w.alcas.push({ noId: n.id, nx: n.x, ny: n.y, ax, ay, x0: bx0, y0: ay - h * 1.4, x1: bx1, y1: ay + h * 2.7 })
   }
   return w
 }

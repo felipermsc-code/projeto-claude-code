@@ -8,6 +8,7 @@ import { BotoesExportar, VisualizadorDesenho } from './VisualizadorDesenho'
 export default function PlantaRede() {
   const projeto = useProjeto((s) => s.projeto)
   const res = useResultado()
+  const moverRotulo = useProjeto((s) => s.moverRotulo)
   const base = projeto.base
   const [escala, setEscala] = useState(1000)
   const [curvas, setCurvas] = useState(!!base?.curvas.length)
@@ -42,9 +43,9 @@ export default function PlantaRede() {
       </div>
       <p className="nota">
         Coordenadas UTM, textos dimensionados para a escala de impressão. PVs com cota do terreno / cota de fundo e altura de escavação; trechos com
-        material, DN, extensão, declividade e vazão. Role para aproximar, arraste para mover.
+        material, DN, extensão, declividade e vazão. Role para aproximar, arraste para mover; arraste um rótulo de PV para reposicioná-lo.
       </p>
-      <VisualizadorDesenho desenho={desenho} />
+      <VisualizadorDesenho desenho={desenho} aoMoverRotulo={moverRotulo} />
     </div>
   )
 }
