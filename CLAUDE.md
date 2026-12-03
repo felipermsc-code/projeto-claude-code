@@ -1,6 +1,6 @@
-# Rede de Esgoto — notas do projeto
+# C-SAN — notas do projeto
 
-Aplicação web (React + TypeScript + Vite) para projeto de redes coletoras de
+**C-SAN** (nome escolhido pelo usuário): aplicação web (React + TypeScript + Vite) para projeto de redes coletoras de
 esgoto sanitário. Nasceu como sucessora moderna de um programa descontinuado
 (CEsg 7.0.1, FCTH/2002): recria suas funções a partir do manual, sem copiar
 nome, marca ou banco de preços. O usuário é engenheiro e projeta redes reais
@@ -200,6 +200,10 @@ npm run build
   Orçamento só mostra planilha e quantitativos (o cartão "Preços e materiais"
   foi retirado a pedido). Preços padrão são ilustrativos; podem ser ligados
   ao SINAPI por código.
+- Nome **C-SAN** no cabeçalho, no título da aba ("projeto – C-SAN") e no
+  memorial. Chaves internas (`rede-esgoto` no IndexedDB/localStorage e
+  `banco-custos-rede-esgoto` nos arquivos de banco) ficam como estão, para
+  não perder dados salvos.
 - README.md foi esvaziado de propósito pelo usuário; não recriar.
 
 ## Pendências e ideias

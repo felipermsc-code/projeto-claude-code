@@ -61,7 +61,7 @@ export function gerarMemorial(p: Projeto, r: ResultadoCalculo, o: Orcamento): st
 <div class="barra"><button onclick="window.print()">Imprimir / salvar em PDF</button></div>
 <div class="capa"><h1>Memorial descritivo e de cálculo</h1>
 <div><b>Rede coletora de esgoto sanitário – ${esc(p.nome)}</b></div>
-<div class="nota">Emitido em ${hoje}${p.fuso ? ` · Coordenadas ${nomeFuso(p.fuso)}` : ''}</div></div>
+<div class="nota">Emitido em ${hoje} pelo C-SAN${p.fuso ? ` · Coordenadas ${nomeFuso(p.fuso)}` : ''}</div></div>
 
 <h2>1. Objeto</h2>
 <p>Este memorial apresenta os critérios, a metodologia e os resultados do dimensionamento hidráulico da rede coletora de esgoto sanitário,
@@ -180,6 +180,6 @@ ${o.itens.map((i) => linha([i.descricao, fmt(i.quantidade), i.unidade, moeda(i.c
 ${linha(['Custo direto', '', '', '', moeda(o.custoDireto)])}
 ${linha([`BDI (${fmt(p.banco.bdi, 1)}%)`, '', '', '', moeda(o.bdi)])}
 ${linha(['Total', '', '', '', moeda(o.total)])}</table>
-<p class="nota">Preços conforme o banco de custos do projeto. Larguras de vala por diâmetro, profundidade e tipo de escoramento; escavação por faixa de profundidade.</p>
+<p class="nota">Preços conforme o banco de custos do projeto. Larguras de vala por diâmetro, profundidade e tipo de escoramento; escavação com uma composição por trecho, pela profundidade média e pela largura da vala.</p>
 </body></html>`
 }

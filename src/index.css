@@ -104,6 +104,13 @@ input.pendente {
   align-items: center;
   gap: 8px;
 }
+.marca-nome {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  color: var(--primaria);
+  white-space: nowrap;
+}
 .logo {
   display: grid;
   place-items: center;

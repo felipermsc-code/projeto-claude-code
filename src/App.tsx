@@ -80,6 +80,11 @@ export default function App() {
   const [importarDwg, setImportarDwg] = useState(false)
   const arquivo = useRef<HTMLInputElement>(null)
 
+  // título da aba do navegador: projeto e programa
+  useEffect(() => {
+    document.title = projeto.nome ? `${projeto.nome} – C-SAN` : 'C-SAN'
+  }, [projeto.nome])
+
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement
@@ -132,7 +137,8 @@ export default function App() {
     <div className="app">
       <header className="topo">
         <div className="marca">
-          <span className="logo">⌁</span>
+          <span className="logo" aria-hidden="true">⌁</span>
+          <span className="marca-nome" title="C-SAN – projeto de redes coletoras de esgoto">C-SAN</span>
           <input
             className="nome-projeto"
             value={projeto.nome}
