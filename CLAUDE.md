@@ -106,10 +106,10 @@ npm run build
   compartilham o mesmo serviço (e código).
 - **Tabela de referência de códigos**: `referencias/sinapi-2023-03.tsv`
   (insumos e composições SINAPI 03/2023, só código/unidade/descrição, sem
-  preço; enviada pelo usuário como base de pesquisa). Procurar códigos ali
-  (`grep`) antes de usar outro código.
-- **Códigos SINAPI padrão** (`padroes.ts`, conferidos em buscadorsinapi.com.br,
-  ref. out/2026, e na tabela de referência), só onde a unidade bate: tubo PVC (insumos 36365, 41936,
+  preço; enviada pelo usuário como base de pesquisa). **É a única fonte de
+  pesquisa de códigos** (`grep`); o buscadorsinapi.com.br não é mais usado
+  e foi tirado da rede do ambiente, a pedido.
+- **Códigos SINAPI padrão** (`padroes.ts`, conferidos na tabela de referência), só onde a unidade bate: tubo PVC (insumos 36365, 41936,
   41930…; assentamento 90733–90739), leito/envoltória 93382, areia 368,
   reaterro 93378, base BGS 101849, retirada de asfalto 97636, escoramentos
   101572/101578/101586, blindagem 101602/101604 (o antigo 101596 não existe
@@ -124,7 +124,8 @@ npm run build
     (90105/90106/90091, 90107/90108, 90094/90095, 90098). O antigo rateio do
     volume por camadas de profundidade foi removido.
   - PV: base (un, até `profBase`, padrão 1,35 m, 98410) + acréscimo (m além
-    da base, 97983) + tampão (un, insumo 6240 D400).
+    da base, 97983) + tampão (un, insumo 6240 D400). PI, TL, CP e TIL ficam
+    **sem código** por decisão do usuário (não preencher).
   - Bota-fora: carga 100977 (m³ empolado) + transporte 97914 (m³×km =
     volume × DMT, premissa `dmt`, padrão 10 km).
   - Pavimento: `unidadeRecomposicao` m² ou m³ (área × espessura do
