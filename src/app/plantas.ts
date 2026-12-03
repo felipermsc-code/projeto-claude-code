@@ -1,5 +1,5 @@
 import { NOMES_ESCORAMENTO, type ResultadoCalculo, type ValaTrecho } from '../engine'
-import { Desenho } from './desenho'
+import { Desenho, larguraTexto } from './desenho'
 import type { Perfil } from './perfil'
 import { passoEscala } from './perfil'
 import type { Projeto } from './store'
@@ -27,7 +27,7 @@ export function desenharPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlan
   w.escalaTracejado = op.escala / 500
   const rPV = 0.0012 * op.escala
   w.camada('ESG-REDE', 5, 0.5).camada('ESG-REDE-EXISTENTE', 8, 0.35).camada('ESG-PV', 7, 0.35).camada('ESG-SETA', 1, 0.18)
-  w.camada('ESG-TXT-TRECHO', 7, 0.18).camada('ESG-TXT-PV', 6, 0.18).camada('ESG-TXT-PROF', 7, 0.25).camada('ESG-TXT-COTA', 6, 0.18)
+  w.camada('ESG-TXT-TRECHO', 7, 0.18).camada('ESG-TXT-PV', 6, 0.18).camada('ESG-TXT-COTA', 6, 0.18)
   const mat = (id: string) => p.materiais.find((m) => m.id === id)?.nome.replace(/\s*\(.*\)\s*/, '') ?? id
 
   const base = p.base
@@ -126,27 +126,29 @@ export function desenharPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlan
     const ct = n.cotaTerreno != null ? br(n.cotaTerreno, 3) : 'sem cota'
     const cf = r ? br(r.cotaFundo, 3) : ''
     const nome = `${r?.tipoSugerido ?? n.tipo} ${n.nome}`
-    const wFr = hc * 0.62 * Math.max(ct.length, cf.length) + h * 0.4
+    const gap = h * 0.2
+    const wFr = Math.max(larguraTexto(ct, hc), larguraTexto(cf, hc)) + 2 * gap
     const fx0 = esq ? ax - wFr : ax
     const fx1 = esq ? ax : ax + wFr
     // linha de chamada: da borda do PV até a ponta do traço
     const L = Math.hypot(off.dx, off.dy) || 1
     if (L > rPV) w.linha('ESG-TXT-PV', n.x + (off.dx / L) * rPV, n.y + (off.dy / L) * rPV, ax, ay)
     w.linha('ESG-TXT-PV', fx0, ay, fx1, ay)
-    w.texto('ESG-TXT-PV', fx0 + h * 0.2, ay + h * 1.55, h, nome)
-    w.texto('ESG-TXT-PV', fx0 + h * 0.2, ay + h * 0.25, hc, ct)
-    if (cf) w.texto('ESG-TXT-PV', fx0 + h * 0.2, ay - h * 1.1, hc, cf)
+    w.texto('ESG-TXT-PV', fx0 + gap, ay + h * 1.45, hc, nome)
+    w.texto('ESG-TXT-PV', fx0 + gap, ay + h * 0.25, hc, ct)
+    if (cf) w.texto('ESG-TXT-PV', fx0 + gap, ay - h * 1.0, hc, cf)
     let bx0 = fx0
-    let bx1 = Math.max(fx1, fx0 + h * 0.2 + h * 0.62 * nome.length)
+    let bx1 = Math.max(fx1, fx0 + gap + larguraTexto(nome, hc))
     if (r) {
+      // altura de escavação: mesma fonte, cor e altura das cotas, centrada no traço
       const alt = br(r.profundidade + p.parametros.alturaBerco, 2)
-      const ha = h * 1.2
+      const wa = larguraTexto(alt, hc)
       if (esq) {
-        w.texto('ESG-TXT-PROF', fx0 - h * 0.5, ay, ha, alt, 0, 2, 2)
-        bx0 = fx0 - h * 0.5 - ha * 0.62 * alt.length
+        w.texto('ESG-TXT-PV', fx0 - gap * 2, ay, hc, alt, 0, 2, 2)
+        bx0 = fx0 - gap * 2 - wa
       } else {
-        w.texto('ESG-TXT-PROF', fx1 + h * 0.5, ay, ha, alt, 0, 0, 2)
-        bx1 = Math.max(bx1, fx1 + h * 0.5 + ha * 0.62 * alt.length)
+        w.texto('ESG-TXT-PV', fx1 + gap * 2, ay, hc, alt, 0, 0, 2)
+        bx1 = Math.max(bx1, fx1 + gap * 2 + wa)
       }
     }
     w.alcas.push({ noId: n.id, nx: n.x, ny: n.y, ax, ay, x0: bx0, y0: ay - h * 1.4, x1: bx1, y1: ay + h * 2.7 })

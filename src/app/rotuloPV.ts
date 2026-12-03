@@ -29,11 +29,9 @@ export function idRotulo(d: DadosRotuloPV): string {
 /** Medidas do bloco (px de tela), usadas também para saber onde clicar. */
 export function medidasRotulo(d: Pick<DadosRotuloPV, 'nome' | 'ct' | 'cf' | 'h'>) {
   const c = document.createElement('canvas').getContext('2d')!
-  c.font = `600 11px ${FONTE}`
-  const wNome = c.measureText(d.nome).width
   c.font = `400 11px ${FONTE}`
+  const wNome = c.measureText(d.nome).width
   const wFr = Math.max(c.measureText(d.ct ?? 'sem cota').width, d.cf ? c.measureText(d.cf).width : 0) + 6
-  c.font = `700 15px ${FONTE}`
   const wH = d.h ? c.measureText(d.h).width : 0
   return { wNome, wFr, wH }
 }
@@ -80,11 +78,11 @@ export function desenharRotulo(id: string, escala = 2): ImageData | null {
   g.lineTo(esq ? fx0 : fx1, ay)
   g.stroke()
 
+  // tudo com a mesma fonte, cor e altura (como na planta)
   g.textBaseline = 'alphabetic'
-  g.font = `600 11px ${FONTE}`
-  g.fillStyle = '#13202f'
-  g.fillText(d.nome, fx0 + 2, ay - lin * 1.15)
   g.font = `400 11px ${FONTE}`
+  g.fillStyle = roxo
+  g.fillText(d.nome, fx0 + 3, ay - lin * 1.15)
   g.fillStyle = d.ct ? roxo : '#d1342f'
   g.fillText(d.ct ?? 'sem cota', fx0 + 3, ay - 3)
   if (d.cf) {
@@ -93,8 +91,7 @@ export function desenharRotulo(id: string, escala = 2): ImageData | null {
     g.fillText(d.cf, fx0 + 3, ay + 3)
   }
   if (d.h) {
-    g.font = `700 15px ${FONTE}`
-    g.fillStyle = '#13202f'
+    g.fillStyle = roxo
     g.textBaseline = 'middle'
     g.fillText(d.h, esq ? fx0 - wH - 6 : fx1 + 6, ay)
   }

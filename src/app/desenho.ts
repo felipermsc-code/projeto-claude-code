@@ -42,8 +42,21 @@ export class Desenho {
   ponto(c: string, x: number, y: number, z = 0) {
     this.entidades.push({ t: 'ponto', c, x, y, z })
   }
+  /**
+   * Texto com alinhamento (ha: 0 esquerda, 1 centro, 2 direita; va: 0 base,
+   * 2 meio, 3 topo). O ponto de inserção é calculado aqui pela largura da
+   * Arial e o texto é gravado sempre alinhado à esquerda na linha de base:
+   * o AutoCAD só aplica outros alinhamentos ao regenerar o texto, e antes
+   * disso o desenharia fora do lugar.
+   */
   texto(c: string, x: number, y: number, h: number, s: string, rot = 0, ha = 0, va = 0) {
-    this.entidades.push({ t: 'texto', c, x, y, h, s, rot, ha, va })
+    const w = larguraTexto(s, h)
+    const dx = ha === 1 ? -w / 2 : ha === 2 ? -w : 0
+    const dy = va === 2 ? -0.36 * h : va === 3 ? -0.72 * h : 0
+    const r = (rot * Math.PI) / 180
+    const ix = x + dx * Math.cos(r) - dy * Math.sin(r)
+    const iy = y + dx * Math.sin(r) + dy * Math.cos(r)
+    this.entidades.push({ t: 'texto', c, x: ix, y: iy, h, s, rot, ha: 0, va: 0 })
   }
   solido(c: string, a: Pt, b: Pt, d: Pt) {
     this.entidades.push({ t: 'solido', c, a, b, d })
@@ -173,4 +186,42 @@ const PESOS_DWG = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 
 function pesoDwg(mm: number): number {
   const v = mm * 100
   return PESOS_DWG.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))
+}
+
+/** Larguras de caractere da Arial (fração da altura do texto). */
+const LARGURA_ARIAL: Record<string, number> = (() => {
+  const t: Record<string, number> = {}
+  const def = (chars: string, w: number) => [...chars].forEach((c) => (t[c] = w))
+  def('0123456789', 0.556)
+  def('.,:;!|ijl', 0.278)
+  def(' /\\·', 0.278)
+  def("'", 0.191)
+  def('-()[]r', 0.333)
+  def('ft', 0.278)
+  def('=+<>~', 0.584)
+  def('%', 0.889)
+  def('abdeghnopqu', 0.556)
+  def('cksvxyz', 0.5)
+  def('w', 0.722)
+  def('m', 0.833)
+  def('ABEKPSVXY', 0.667)
+  def('CDHNRU', 0.722)
+  def('GOQ', 0.778)
+  def('FTZ', 0.611)
+  def('L', 0.556)
+  def('J', 0.5)
+  def('I', 0.278)
+  def('M', 0.833)
+  def('W', 0.944)
+  def('–', 0.556)
+  def('—', 1)
+  def('²³', 0.333)
+  return t
+})()
+
+/** Largura estimada de um texto em Arial com altura h (mesmas unidades). */
+export function larguraTexto(s: string, h: number): number {
+  let w = 0
+  for (const ch of s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) w += LARGURA_ARIAL[ch] ?? 0.556
+  return w * h
 }

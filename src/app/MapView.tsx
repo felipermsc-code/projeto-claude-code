@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BaseTopografica } from '../engine'
 import { deUTM, paraUTM, type FusoUTM } from './geo'
 import PainelBase from './PainelBase'
+import { larguraTexto } from './desenho'
 import { rotuloPadrao } from './plantas'
 import { desenharRotulo, idRotulo, PREFIXO_ROTULO } from './rotuloPV'
 import { cotasPorRelevo } from './relevo'
@@ -492,19 +493,33 @@ export default function MapView() {
       const b = nos.get(t.noJusante)
       const r = resT.get(t.id)
       if (a?.lon == null || b?.lon == null || !r) continue
-      const th = Math.atan2(b.y - a.y, b.x - a.x)
+      const fuso = useProjeto.getState().projeto.fuso
+      if (!fuso) continue
+      const L = Math.hypot(b.x - a.x, b.y - a.y) || 1
+      const ux = (b.x - a.x) / L
+      const uy = (b.y - a.y) / L
+      const th = Math.atan2(uy, ux)
       const virado = Math.cos(th) < 0
       const rot = -(((virado ? th + Math.PI : th) * 180) / Math.PI)
-      const ponto = (lon: number, lat: number, txt: string, anc: string, off: [number, number], cor = '#7a1d6f'): GeoJSON.Feature => ({
+      const mpp = (40075016.686 * Math.cos((a.lat! * Math.PI) / 180)) / (512 * 2 ** m.getZoom())
+      // ponto sobre o eixo do tubo, afastado do PV o suficiente para o texto caber
+      const sobreEixo = (no: typeof a, sentido: 1 | -1, txt: string) => {
+        const px = 11 + (larguraTexto(txt, 10) + 4) / 2
+        return deUTM(fuso, no.x + sentido * ux * px * mpp, no.y + sentido * uy * px * mpp)
+      }
+      const ponto = (g: { lon: number; lat: number }, txt: string, anc: string, cor = '#7a1d6f'): GeoJSON.Feature => ({
         type: 'Feature',
-        properties: { txt, rot, anc, off, cor },
-        geometry: { type: 'Point', coordinates: [lon, lat] },
+        properties: { txt, rot, anc, off: [0, anc === 'top' ? 0.15 : -0.15], cor },
+        geometry: { type: 'Point', coordinates: [g.lon, g.lat] },
       })
-      cotas.push(ponto(a.lon, a.lat!, fmt(r.cotaColetorMontante, 3), virado ? 'bottom-right' : 'bottom-left', [virado ? -1.2 : 1.2, -0.2]))
-      cotas.push(ponto(b.lon, b.lat!, fmt(r.cotaColetorJusante, 3), virado ? 'bottom-left' : 'bottom-right', [virado ? 1.2 : -1.2, -0.2]))
+      const saida = fmt(r.cotaColetorMontante, 3)
+      const chegada = fmt(r.cotaColetorJusante, 3)
+      cotas.push(ponto(sobreEixo(a, 1, saida), saida, 'bottom'))
+      const pc = sobreEixo(b, -1, chegada)
+      cotas.push(ponto(pc, chegada, 'bottom'))
       const fundo = resNos.get(t.noJusante)?.cotaFundo
       const dg = fundo != null ? r.cotaColetorJusante - fundo : 0
-      if (dg > 0.005) cotas.push(ponto(b.lon, b.lat!, `DG: ${fmt(dg, 2)}`, virado ? 'top-left' : 'top-right', [virado ? 1.2 : -1.2, 0.3], '#d1342f'))
+      if (dg > 0.005) cotas.push(ponto(pc, `DG: ${fmt(dg, 2)}`, 'top'))
     }
     ;(m.getSource('cotas-tubo') as GeoJSONSource).setData({ type: 'FeatureCollection', features: cotas })
     ;(m.getSource('nos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: pontos })

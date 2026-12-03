@@ -128,7 +128,6 @@ export function VisualizadorDesenho({
             strokeWidth={Math.max(2, px * 0.22)}
             strokeLinejoin="round"
             paintOrder="stroke"
-            fontWeight={e.c.includes('PROF') ? 700 : 400}
             textAnchor={e.ha === 1 ? 'middle' : e.ha === 2 ? 'end' : 'start'}
             dominantBaseline={e.va === 2 ? 'central' : e.va === 3 ? 'hanging' : 'alphabetic'}
             transform={e.rot ? `rotate(${-e.rot} ${X(e.x)} ${Y(e.y)})` : undefined}

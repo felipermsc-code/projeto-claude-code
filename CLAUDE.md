@@ -98,6 +98,12 @@ npm run build
   reais (R14 a 2018) foi conferida com o LibreDWG.
 - Fonte: **Arial** na tela (planta, rótulos) e no estilo de texto
   "Standard" do DWG (`arial.ttf`), para o desenho exportado ficar igual ao do programa.
+- **Textos sempre gravados alinhados à esquerda na linha de base**: o
+  AutoCAD só aplica outros alinhamentos ao regenerar o texto e, ao abrir,
+  desenha pelo ponto de inserção (isso causou sobreposições). `Desenho.texto`
+  calcula o ponto de inserção pela largura da Arial (`larguraTexto`).
+- No rótulo do PV, nome, cotas e altura de escavação têm a mesma fonte, cor
+  e altura (pedido do usuário).
 
 ### Exportação
 - DWG gerado com `@node-projects/acad-ts` (MIT), carregado sob demanda, no
