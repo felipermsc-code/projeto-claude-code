@@ -38,9 +38,12 @@ npm run build
   salvamento automático em IndexedDB via `persistencia.ts`). Cálculos
   memorizados em `resultado.ts` (`useResultado`, `useOrcamento`, `usePlanoEscavacao`).
 - Desenhos técnicos: `plantas.ts` registra entidades num `Desenho`
-  (`desenho.ts`), convertido para DXF R12 (`dxfEscrita.ts`), DWG ou a
-  pré-visualização SVG (`VisualizadorDesenho.tsx`). Planta, perfil e planta
-  de escavação saem sempre do mesmo desenho.
+  (`desenho.ts`), convertido para DWG ou para a pré-visualização na tela
+  (`VisualizadorDesenho.tsx`). Planta, perfil e planta de escavação saem
+  sempre do mesmo desenho.
+- Importação de topografia: `dwgLeitura.ts` lê o DWG e converte para
+  entidades simples; `dxf.ts` (nome histórico) contém as regras de
+  extração de curvas, ruas e pontos cotados.
 
 ## Decisões técnicas (não desfazer sem motivo)
 
@@ -83,6 +86,19 @@ npm run build
 - Remoção de pavimento: vala + 0,15 m por lado na rua, 0,10 m no passeio.
 - Tabela de solos da CORSAN (Caderno de Encargos, Cap. 04) mantida como alternativa.
 
+### Formatos de CAD: somente DWG
+- O usuário usa AutoCAD e pediu **só DWG** para importar e exportar (DXF foi
+  removido da interface e do código).
+- Leitura com `DwgReader` do acad-ts; identificar entidades por `objectName`
+  (não por nome de classe, que muda no build). POLYLINE com flags 16/64 são
+  malhas: ignorar. Elementos dentro de blocos (INSERT) não são lidos.
+- O acad-ts **não grava vértices de polilinha 3D** (bug do gravador); por
+  isso o teste de leitura de 3D usa um DWG real do AutoCAD 2018
+  (`src/app/__amostras__/`, amostra MIT do ACadSharp). A leitura de DWG
+  reais (R14 a 2018) foi conferida com o LibreDWG.
+- Fonte: **Arial** na tela (planta, rótulos) e no estilo de texto
+  "Standard" do DWG (`arial.ttf`), para o desenho exportado ficar igual ao do programa.
+
 ### Exportação
 - DWG gerado com `@node-projects/acad-ts` (MIT), carregado sob demanda, no
   formato **AutoCAD 2000 (AC1015)**: é o que o LibreDWG lê sem avisos
@@ -104,5 +120,5 @@ npm run build
 
 ## Pendências e ideias
 - Confirmar os DWG no AutoCAD e a importação com uma planilha SINAPI real.
-- Ainda não suportado: tabela de rochas da CORSAN, leitura de DWG (só DXF),
-  exportação .xlsx (hoje CSV).
+- Ainda não suportado: tabela de rochas da CORSAN, entidades dentro de
+  blocos na importação, exportação .xlsx (hoje CSV).

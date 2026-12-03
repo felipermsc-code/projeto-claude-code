@@ -1,9 +1,8 @@
 /**
- * Desenho técnico independente de formato: as plantas e perfis registram
- * aqui suas entidades (em metros, coordenadas UTM ou locais), que depois
- * são convertidas para DXF, DWG ou para a pré-visualização em SVG.
+ * Desenho técnico: as plantas e perfis registram aqui suas entidades (em
+ * metros, coordenadas UTM ou locais), que depois são convertidas para DWG
+ * ou para a pré-visualização na tela — com a mesma fonte (Arial).
  */
-import { EscritorDxf } from './dxfEscrita'
 
 export type Pt = [number, number]
 
@@ -75,21 +74,8 @@ export class Desenho {
   }
 }
 
-/** DXF R12 (texto). */
-export function paraDxf(d: Desenho): Blob {
-  const w = new EscritorDxf()
-  w.escalaTracejado = d.escalaTracejado
-  d.camadas.forEach((cor, nome) => w.camada(nome, cor))
-  for (const e of d.entidades) {
-    if (e.t === 'linha') w.linha(e.c, e.x1, e.y1, e.x2, e.y2, e.tracejada)
-    else if (e.t === 'polilinha') w.polilinha(e.c, e.pts, e.z, e.fechada)
-    else if (e.t === 'circulo') w.circulo(e.c, e.x, e.y, e.r)
-    else if (e.t === 'ponto') w.ponto(e.c, e.x, e.y, e.z)
-    else if (e.t === 'texto') w.texto(e.c, e.x, e.y, e.h, e.s, e.rot, e.ha, e.va)
-    else w.solido(e.c, e.a, e.b, e.d)
-  }
-  return w.gerar()
-}
+/** Fonte usada nos textos: a mesma na tela do programa e no DWG. */
+export const FONTE_DESENHO = 'Arial'
 
 /**
  * DWG no formato AutoCAD 2000 (AC1015), que abre em qualquer versão do
@@ -103,6 +89,9 @@ export async function paraDwg(d: Desenho): Promise<Blob> {
   cab.version = A.ACadVersion.AC1015
   cab.codePage = 'ANSI_1252'
   cab.lineTypeScale = d.escalaTracejado
+  // estilo de texto padrão com a mesma fonte da tela
+  const estilo = doc.textStyles!.get('Standard')
+  estilo.filename = 'arial.ttf'
   const camadas = new Map<string, InstanceType<typeof A.Layer>>()
   d.camadas.forEach((cor, nome) => {
     const l = new A.Layer(nome)

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { baixarArquivo } from './arquivo'
-import { paraDwg, paraDxf, type Desenho } from './desenho'
+import { FONTE_DESENHO, paraDwg, type Desenho } from './desenho'
 import { useProjeto } from './store'
 
 /** Cores ACI usadas nas camadas, ajustadas para fundo branco. */
@@ -107,7 +107,7 @@ export function VisualizadorDesenho({ desenho }: { desenho: Desenho }) {
             strokeWidth={Math.max(2, px * 0.22)}
             strokeLinejoin="round"
             paintOrder="stroke"
-            fontWeight={e.c.includes('PROF') ? 700 : 500}
+            fontWeight={e.c.includes('PROF') ? 700 : 400}
             textAnchor={e.ha === 1 ? 'middle' : e.ha === 2 ? 'end' : 'start'}
             dominantBaseline={e.va === 2 ? 'central' : e.va === 3 ? 'hanging' : 'alphabetic'}
             transform={e.rot ? `rotate(${-e.rot} ${X(e.x)} ${Y(e.y)})` : undefined}
@@ -125,7 +125,7 @@ export function VisualizadorDesenho({ desenho }: { desenho: Desenho }) {
       <svg
         width={tam.w}
         height={tam.h}
-        fontFamily="Inter, Arial, Helvetica, sans-serif"
+        fontFamily={`${FONTE_DESENHO}, Helvetica, sans-serif`}
         onWheel={(ev) => {
           const r = (ev.currentTarget as SVGSVGElement).getBoundingClientRect()
           const mx = ev.clientX - r.left
@@ -154,7 +154,7 @@ export function VisualizadorDesenho({ desenho }: { desenho: Desenho }) {
   )
 }
 
-/** Botões de exportação DWG/DXF de um desenho. */
+/** Botão de exportação DWG de um desenho. */
 export function BotoesExportar({ desenho, nome }: { desenho: Desenho; nome: string }) {
   const [gerando, setGerando] = useState(false)
   const setMensagem = useProjeto((s) => s.setMensagem)
@@ -174,7 +174,6 @@ export function BotoesExportar({ desenho, nome }: { desenho: Desenho; nome: stri
       <button className="primario" onClick={dwg} disabled={gerando} title="AutoCAD 2000 ou mais recente">
         {gerando ? 'Gerando DWG…' : 'Exportar DWG'}
       </button>
-      <button onClick={() => baixarArquivo(`${projeto} - ${nome}.dxf`, paraDxf(desenho))}>Exportar DXF</button>
     </>
   )
 }

@@ -28,7 +28,7 @@ export function desenharRotulo(id: string, escala = 2): ImageData | null {
   }
   const c = document.createElement('canvas')
   const g = c.getContext('2d')!
-  const fonte = (px: number, peso = 600) => `${peso} ${px * escala}px Inter, Arial, sans-serif`
+  const fonte = (px: number, peso = 600) => `${peso} ${px * escala}px Arial, Helvetica, sans-serif`
   const f = 11
   g.font = fonte(f)
   const wNome = g.measureText(d.nome).width

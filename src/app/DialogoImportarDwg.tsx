@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { extrairBase, lerDxf, pareceUTM, type DxfLido, type Papel } from './dxf'
+import { extrairBase, pareceUTM, type DxfLido, type Papel } from './dxf'
+import { lerDwg } from './dwgLeitura'
 import { nomeFuso, type FusoUTM } from './geo'
 import { useProjeto } from './store'
 
@@ -10,7 +11,7 @@ const PAPEIS: [Papel, string][] = [
   ['ignorar', 'Ignorar'],
 ]
 
-export default function DialogoImportarDxf({ aoFechar }: { aoFechar: () => void }) {
+export default function DialogoImportarDwg({ aoFechar }: { aoFechar: () => void }) {
   const projeto = useProjeto((s) => s.projeto)
   const { importarBase, setMensagem } = useProjeto()
   const [lido, setLido] = useState<DxfLido | null>(null)
@@ -29,7 +30,8 @@ export default function DialogoImportarDxf({ aoFechar }: { aoFechar: () => void 
     setErro(null)
     setLendo(true)
     try {
-      const l = lerDxf(await f.text())
+      if (!/\.dwg$/i.test(f.name)) throw new Error('Escolha um arquivo .dwg.')
+      const l = await lerDwg(await f.arrayBuffer())
       if (!l.entidades.length) throw new Error('O arquivo não contém entidades de desenho.')
       setLido(l)
       setNomeArq(f.name)
@@ -66,23 +68,23 @@ export default function DialogoImportarDxf({ aoFechar }: { aoFechar: () => void 
 
   return (
     <div className="modal-fundo" onClick={aoFechar}>
-      <div className="modal" role="dialog" aria-label="Importar DXF" onClick={(e) => e.stopPropagation()}>
+      <div className="modal" role="dialog" aria-label="Importar DWG" onClick={(e) => e.stopPropagation()}>
         <h2>
-          Importar topografia (DXF)
+          Importar topografia (DWG)
           <button className="fechar" onClick={aoFechar} aria-label="Fechar">
             ×
           </button>
         </h2>
         <p className="nota">
           Curvas de nível em 3D (cada curva com sua cota), ruas e pontos cotados (entidades POINT com cota ou textos com o valor). Coordenadas em
-          UTM, em metros. Um mesmo arquivo pode ter tudo em camadas diferentes.
+          UTM, em metros. Um mesmo arquivo pode ter tudo em camadas diferentes. Elementos dentro de blocos não são lidos: explode-os antes, se for o caso.
         </p>
         <div className="barra-tabela">
           <button className="primario" onClick={() => arquivo.current?.click()} disabled={lendo}>
-            {lendo ? 'Lendo…' : lido ? 'Escolher outro arquivo' : 'Escolher arquivo DXF'}
+            {lendo ? 'Lendo…' : lido ? 'Escolher outro arquivo' : 'Escolher arquivo DWG'}
           </button>
           {nomeArq && <span className="nota">{nomeArq}</span>}
-          <input ref={arquivo} type="file" accept=".dxf" hidden onChange={escolher} />
+          <input ref={arquivo} type="file" accept=".dwg" hidden onChange={escolher} />
         </div>
         {erro && <p className="erro-msg">{erro}</p>}
 

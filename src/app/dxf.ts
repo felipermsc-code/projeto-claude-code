@@ -1,4 +1,3 @@
-import DxfParser from 'dxf-parser'
 import type { Curva, PontoCotado, XY } from '../engine'
 
 export type Papel = 'curvas' | 'ruas' | 'pontos' | 'ignorar'
@@ -28,17 +27,8 @@ function papelPeloNome(nome: string, contagem: Record<string, number>): Papel {
   return 'ignorar'
 }
 
-export function lerDxf(texto: string): DxfLido {
-  if (texto.startsWith('AutoCAD Binary DXF')) {
-    throw new Error('DXF binário não suportado. Salve o arquivo como DXF ASCII (texto) no seu programa de CAD.')
-  }
-  let dxf: Ent
-  try {
-    dxf = new DxfParser().parseSync(texto)
-  } catch (e) {
-    throw new Error(`Não foi possível ler o DXF: ${(e as Error).message}`)
-  }
-  const entidades: Ent[] = dxf?.entities ?? []
+/** Resumo das camadas (contagem por tipo e papel sugerido) e extremos das coordenadas. */
+export function resumir(entidades: Ent[]): DxfLido {
   const porCamada = new Map<string, Record<string, number>>()
   let xmin = Infinity
   let ymin = Infinity

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { baixarArquivo } from './arquivo'
-import { paraDwg, paraDxf } from './desenho'
+import { paraDwg } from './desenho'
 import { desenharPerfil } from './plantas'
 import { coletores, montarPerfil, passoEscala, type Perfil as TPerfil } from './perfil'
 import { fmt, statusPorTrecho, useResultado } from './resultado'
@@ -135,7 +135,6 @@ export default function Perfil() {
         >
           Exportar DWG
         </button>
-        <button onClick={() => perfil && baixarArquivo(`${nomeArq}.dxf`, paraDxf(desenharPerfil(perfil, opPerfil)))}>Exportar DXF</button>
         <button onClick={exportarSVG}>Exportar SVG</button>
         <button onClick={exportarPNG}>Exportar PNG</button>
       </div>
@@ -231,7 +230,7 @@ export function Desenho({
   }
 
   return (
-    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} width={W} height={H} fontFamily="Inter, system-ui, sans-serif" style={{ background: '#fff' }}>
+    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} width={W} height={H} fontFamily="Arial, Helvetica, sans-serif" style={{ background: '#fff' }}>
       <text x={ESQ} y={14} fontSize={13} fontWeight={600} fill={COR.texto}>
         {titulo}
       </text>

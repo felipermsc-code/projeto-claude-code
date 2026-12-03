@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { baixarArquivo } from './app/arquivo'
-import DialogoImportarDxf from './app/DialogoImportarDxf'
+import DialogoImportarDwg from './app/DialogoImportarDwg'
 import DialogoParametros from './app/DialogoParametros'
 import Escavacao from './app/Escavacao'
 import MapView from './app/MapView'
@@ -77,7 +77,7 @@ export default function App() {
   const { aba, ferramenta, mensagem, passado, futuro, selecao } = useProjeto()
   const { setAba, setFerramenta, setMensagem, desfazer, refazer, novo, carregar, alterar, removerSelecao, pararTracado } = useProjeto()
   const [parametros, setParametros] = useState(false)
-  const [importarDxf, setImportarDxf] = useState(false)
+  const [importarDwg, setImportarDwg] = useState(false)
   const arquivo = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -149,8 +149,8 @@ export default function App() {
           <input ref={arquivo} type="file" accept=".json" hidden onChange={abrir} />
         </div>
         <div className="grupo">
-          <button onClick={() => setImportarDxf(true)} title="Curvas de nível, ruas e pontos cotados">
-            Importar DXF
+          <button onClick={() => setImportarDwg(true)} title="Curvas de nível, ruas e pontos cotados">
+            Importar DWG
           </button>
           <BotaoMemorial />
         </div>
@@ -210,7 +210,7 @@ export default function App() {
         </div>
       )}
       {parametros && <DialogoParametros aoFechar={() => setParametros(false)} />}
-      {importarDxf && <DialogoImportarDxf aoFechar={() => setImportarDxf(false)} />}
+      {importarDwg && <DialogoImportarDwg aoFechar={() => setImportarDwg(false)} />}
     </div>
   )
 }
