@@ -106,6 +106,12 @@ export function montarPerfil(
   return { segmentos, pontos, extensao: x }
 }
 
+/** Degrau no PV (m): quanto o tubo que chega fica acima do fundo da caixa. */
+export function degrauNoPV(p: PontoPerfil): number {
+  const d = p.cotaChegada != null ? p.cotaChegada - p.cotaFundo : 0
+  return d > 0.005 ? d : 0
+}
+
 /** Passo "redondo" de escala (1, 2, 2,5 ou 5 × 10^n) para ~n divisões. */
 export function passoEscala(intervalo: number, divisoes: number): number {
   const bruto = intervalo / Math.max(divisoes, 1)

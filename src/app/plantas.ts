@@ -1,7 +1,7 @@
 import { NOMES_ESCORAMENTO, type ResultadoCalculo, type ValaTrecho } from '../engine'
 import { Desenho, larguraTexto } from './desenho'
 import type { Perfil } from './perfil'
-import { passoEscala } from './perfil'
+import { degrauNoPV, passoEscala } from './perfil'
 import type { Projeto } from './store'
 
 const br = (v: number, casas = 2) => v.toFixed(casas).replace('.', ',')
@@ -169,7 +169,7 @@ export interface OpcoesPerfil {
 export function desenharPerfil(perf: Perfil, op: OpcoesPerfil): Desenho {
   const w = new Desenho()
   w.camada('PERFIL-GRADE', 9, 0.13).camada('PERFIL-TERRENO', 32, 0.35).camada('PERFIL-TUBO', 5, 0.35).camada('PERFIL-LAMINA', 4, 0.25)
-  w.camada('PERFIL-PV', 7, 0.35).camada('PERFIL-TEXTO', 7, 0.18).camada('PERFIL-GUITARRA', 8, 0.18)
+  w.camada('PERFIL-PV', 7, 0.35).camada('PERFIL-TEXTO', 7, 0.18).camada('PERFIL-GUITARRA', 8, 0.18).camada('PERFIL-DEGRAU', 6, 0.18)
   const k = op.escalaH / op.escalaV
   const h = 0.0025 * op.escalaH
   const { pontos, segmentos, extensao } = perf
@@ -202,6 +202,16 @@ export function desenharPerfil(perf: Perfil, op: OpcoesPerfil): Desenho {
   for (const p of pontos) {
     w.polilinha('PERFIL-PV', [[p.x - lPV / 2, Y(p.cotaFundo)], [p.x + lPV / 2, Y(p.cotaFundo)], [p.x + lPV / 2, Y(p.cotaTerreno)], [p.x - lPV / 2, Y(p.cotaTerreno)]], 0, true)
     w.texto('PERFIL-TEXTO', p.x, Y(p.cotaTerreno) + h * 0.8, h, p.nome, 0, 1, 0)
+    // degrau: cota vertical da chegada do tubo até o fundo da caixa
+    const dg = degrauNoPV(p)
+    if (dg > 0) {
+      const xd = p.x - lPV / 2 - h * 0.6
+      const t = h * 0.3
+      w.linha('PERFIL-DEGRAU', xd, Y(p.cotaChegada!), xd, Y(p.cotaFundo))
+      w.linha('PERFIL-DEGRAU', xd - t, Y(p.cotaChegada!), xd + t, Y(p.cotaChegada!))
+      w.linha('PERFIL-DEGRAU', xd - t, Y(p.cotaFundo), xd + t, Y(p.cotaFundo))
+      w.texto('PERFIL-DEGRAU', xd - h * 0.5, (Y(p.cotaChegada!) + Y(p.cotaFundo)) / 2, h * 0.85, `DG= ${br(dg, 2)}`, 0, 2, 2)
+    }
   }
 
   // guitarra

@@ -128,6 +128,8 @@ npm run build
 - Cotas do coletor na saída e na chegada de cada tubo, alinhadas com ele,
   junto aos PVs; na chegada, se a cota não coincidir com o fundo do PV,
   **"DG: x,xx"** abaixo (do outro lado do tubo). Camada `ESG-TXT-COTA`.
+- No perfil (tela e DWG), PV com degrau recebe cota vertical da chegada do
+  tubo até o fundo da caixa com **"DG= x,xx"** (`degrauNoPV`, camada `PERFIL-DEGRAU`).
 
 ### Interface
 - O usuário quer que as plantas tenham a mesma legibilidade da tela de traçado.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dimensionar } from '../engine'
 import { projetoExemplo } from './exemplo'
-import { coletores, montarPerfil, passoEscala } from './perfil'
+import { coletores, degrauNoPV, montarPerfil, passoEscala } from './perfil'
 
 describe('perfil longitudinal', () => {
   const p = projetoExemplo()
@@ -27,6 +27,16 @@ describe('perfil longitudinal', () => {
     expect(so.segmentos.every((s) => s.r.coletor === 2)).toBe(true)
     expect(ate.segmentos.length).toBeGreaterThan(so.segmentos.length)
     expect(ate.segmentos.at(-1)!.r.coletor).toBe(1)
+  })
+
+  it('identifica o degrau no PV onde o tubo chega acima do fundo', () => {
+    const q = { ...p, rede: { ...p.rede, nos: p.rede.nos.map((n) => (n.id === '14' ? { ...n, cotaFundoFixa: 34.5 } : n)) } }
+    const r = dimensionar(q.rede, q.parametros, q.materiais)
+    const perf = montarPerfil(q.rede, r, r.trechos.find((t) => t.trechoId === '12')!.coletor)!
+    const pv14 = perf.pontos.find((x) => x.noId === '14')!
+    expect(degrauNoPV(pv14)).toBeCloseTo(pv14.cotaChegada! - 34.5, 9)
+    expect(degrauNoPV(pv14)).toBeGreaterThan(0.3)
+    expect(perf.pontos.filter((x) => x.noId !== '14').every((x) => degrauNoPV(x) === 0)).toBe(true)
   })
 
   it('passos de escala redondos', () => {

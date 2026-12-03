@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { baixarArquivo } from './arquivo'
 import { paraDwg } from './desenho'
 import { desenharPerfil } from './plantas'
-import { coletores, montarPerfil, passoEscala, type Perfil as TPerfil } from './perfil'
+import { coletores, degrauNoPV, montarPerfil, passoEscala, type Perfil as TPerfil } from './perfil'
 import { fmt, statusPorTrecho, useResultado } from './resultado'
 import { useProjeto } from './store'
 
@@ -22,6 +22,7 @@ const COR = {
   grade: '#e3e7ec',
   texto: '#18212c',
   texto2: '#5b6776',
+  degrau: '#7a1d6f',
 }
 
 export default function Perfil() {
@@ -312,6 +313,25 @@ export function Desenho({
           <text x={sx(p.x)} y={sy(p.cotaTerreno) - 6} fontSize={11} fontWeight={600} textAnchor="middle" fill={COR.pv}>
             {p.nome}
           </text>
+          {degrauNoPV(p) > 0 && (
+            // degrau: cota vertical da chegada do tubo até o fundo da caixa
+            <g stroke={COR.degrau} fill={COR.degrau}>
+              <line x1={sx(p.x) - 7} x2={sx(p.x) - 7} y1={sy(p.cotaChegada!)} y2={sy(p.cotaFundo)} />
+              <line x1={sx(p.x) - 10} x2={sx(p.x) - 4} y1={sy(p.cotaChegada!)} y2={sy(p.cotaChegada!)} />
+              <line x1={sx(p.x) - 10} x2={sx(p.x) - 4} y1={sy(p.cotaFundo)} y2={sy(p.cotaFundo)} />
+              <text
+                x={sx(p.x) - 12}
+                y={(sy(p.cotaChegada!) + sy(p.cotaFundo)) / 2 + 4}
+                fontSize={11}
+                textAnchor="end"
+                stroke="#fff"
+                strokeWidth={3}
+                paintOrder="stroke"
+              >
+                DG= {fmt(degrauNoPV(p), 2)}
+              </text>
+            </g>
+          )}
         </g>
       ))}
 
