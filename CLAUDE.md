@@ -103,6 +103,15 @@ npm run build
   editada na planilha, grava no lugar de origem do banco
   (`definirCodigoItem`, pela `chave`). Envoltória lateral e superior
   compartilham o mesmo serviço (e código).
+- **Códigos SINAPI padrão** (`padroes.ts`, conferidos em buscadorsinapi.com.br,
+  ref. out/2026), só onde a unidade bate: tubo PVC (insumos 36365, 41936,
+  41930…; assentamento 90733–90739), leito/envoltória 93382, areia 368,
+  reaterro 93378, base BGS 101849, retirada de asfalto 97636, escoramentos
+  101572/101578/101586/101596. `completarCodigos` preenche só os vazios de
+  projetos salvos. Sem código (unidade diferente ou faixa diferente):
+  escavação (faixas do programa 0–2/2–4… ≠ SINAPI ≤1,5/1,5–3/3–4,5/4,5–6),
+  PV (SINAPI = base UN + acréscimo m + tampão), bota-fora (carga m³ +
+  transporte m³×km), recomposição asfáltica (SINAPI em m³).
 - Tabela de solos da CORSAN (Caderno de Encargos, Cap. 04) mantida como alternativa.
 
 ### Formatos de CAD: somente DWG

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import {
   BANCO_PADRAO,
+  completarCodigos,
   BASE_VAZIA,
   indiceDe,
   MATERIAIS_PADRAO,
@@ -71,7 +72,8 @@ export function normalizar(p: Partial<Projeto>): Projeto {
     rede: p.rede ?? base.rede,
     parametros: { ...base.parametros, ...(p.parametros ?? {}) },
     materiais: p.materiais?.length ? p.materiais : base.materiais,
-    banco: {
+    // códigos SINAPI padrão preenchem os que estiverem vazios
+    banco: completarCodigos({
       ...base.banco,
       ...(p.banco ?? {}),
       premissas: { ...base.banco.premissas, ...(p.banco?.premissas ?? {}) },
@@ -83,7 +85,7 @@ export function normalizar(p: Partial<Projeto>): Projeto {
         ...(p.banco?.escoramentos ?? base.banco.escoramentos),
         ...base.banco.escoramentos.filter((e) => p.banco?.escoramentos && !p.banco.escoramentos.some((x) => x.id === e.id)),
       ],
-    },
+    }),
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dimensionar } from './dimensionamento'
-import { BANCO_PADRAO, MATERIAIS_PADRAO, PARAMETROS_PADRAO } from './padroes'
+import { BANCO_PADRAO, completarCodigos, MATERIAIS_PADRAO, PARAMETROS_PADRAO } from './padroes'
 import { camadasVala, definirCodigoItem, escoramentoAutomatico, PREMISSAS_PADRAO, larguraVala, orcar, volumesPorFaixa } from './quantitativos'
 import type { No, Rede } from './tipos'
 
@@ -128,7 +128,24 @@ describe('orçamento', () => {
       const esperado = i.chave === 'envoltoria-lateral' ? 'C-envoltoria-superior' : `C-${i.chave}`
       expect(i.codigo).toBe(esperado)
     }
-    expect(o.itens.every((i) => i.codigo === '')).toBe(true)
+    // códigos padrão do banco
+    const cod = (chave: string) => o.itens.find((i) => i.chave === chave)?.codigo
+    expect(cod('tubo-forn|pvc|150')).toBe('41936')
+    expect(cod('tubo-assent|pvc|150')).toBe('90734')
+    expect(cod('reaterro')).toBe('93378')
+  })
+
+  it('completa só os códigos vazios de um banco salvo', () => {
+    const salvo = {
+      ...BANCO_PADRAO,
+      codigoReaterro: '11111',
+      tubos: BANCO_PADRAO.tubos.map((t) => ({ ...t, codigoFornecimento: null, codigoAssentamento: null })),
+      servicos: { ...BANCO_PADRAO.servicos, base: { preco: 1 } },
+    }
+    const b = completarCodigos(salvo)
+    expect(b.codigoReaterro).toBe('11111')
+    expect(b.tubos.find((t) => t.materialId === 'pvc' && t.diametro === 200)?.codigoAssentamento).toBe('90735')
+    expect(b.servicos.base).toEqual({ preco: 1, codigo: '101849' })
   })
 
   it('sobrelargura informada nas premissas define o corte do pavimento', () => {

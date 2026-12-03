@@ -72,7 +72,9 @@ describe('aplicação dos preços ao banco', () => {
     expect(r.banco.tubos[1].fornecimento).toBe(45.1)
     expect(r.banco.escavacao[0]).toBe(12.34)
     expect(r.banco.pvs[0].custoPorMetro).toBe(2500)
-    expect(r.naoEncontrados).toEqual(['99999 (reaterro)'])
+    // os demais códigos padrão do banco também são procurados
+    expect(r.naoEncontrados).toContain('99999 (reaterro)')
+    expect(r.naoEncontrados.some((x) => x.startsWith('9838'))).toBe(false)
     expect(r.avisosUnidade[0]).toContain('UN')
     expect(r.banco.referenciaSinapi).toBe('SINAPI SC 10/2026')
   })
