@@ -84,6 +84,17 @@ npm run build
   NR-18 18.7.2.7 exige faixa de 1 m livre de cargas). Alternativa CORSAN: max(h; 1,00 m).
   A regra antiga "h/2 sem mínimo" era da NR-18 revogada — não usar.
 - Remoção de pavimento: vala + 0,15 m por lado na rua, 0,10 m no passeio.
+- **Reaterro no orçamento** (detalhe de vala da NBR 17015, tubos flexíveis;
+  `camadasVala` em `quantitativos.ts`), de baixo para cima: leito (= altura
+  do berço dos parâmetros), envoltória lateral até a geratriz superior,
+  envoltória superior em 2 camadas (15 + 15 cm), reaterro final (GC ≥ 95% PN)
+  e, na parte pavimentada, sub-base, base BGS e pavimento. Premissas
+  editáveis em `banco.premissas` (Parâmetros → Custos), como na planilha do
+  usuário: empolamento 1,2 para bota-fora, % de reaproveitamento do solo, %
+  de solo apto à envoltória, % da extensão pavimentada, fator DE/DN.
+  Escavação pela extensão horizontal; tubo, leito e envoltória pelo
+  comprimento inclinado. Base/sub-base só em pavimento de rua com custo de
+  recomposição. O antigo "reaterro compactado +30%" por trecho foi removido.
 - Tabela de solos da CORSAN (Caderno de Encargos, Cap. 04) mantida como alternativa.
 
 ### Formatos de CAD: somente DWG

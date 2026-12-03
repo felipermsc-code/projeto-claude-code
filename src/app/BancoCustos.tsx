@@ -15,6 +15,7 @@ import {
 import { baixarArquivo } from './arquivo'
 import { CampoNumero, CampoTexto as CampoTextoSimples } from './campos'
 import DialogoSinapi from './DialogoSinapi'
+import ReaterroNbr from './ReaterroNbr'
 import { useProjeto } from './store'
 import TabelaEditavel from './TabelaEditavel'
 
@@ -157,10 +158,6 @@ export default function BancoCustosView({ parte }: { parte: 'materiais' | 'custo
               />
             </label>
           ))}
-          <label className="linha">
-            <span>Cód. SINAPI reaterro</span>
-            <CampoTextoSimples valor={banco.codigoReaterro ?? ''} aoMudar={(v) => set('codigoReaterro', v || null)} />
-          </label>
           {FAIXAS_ESCAVACAO.map((f, i) => (
             <label className="linha" key={f}>
               <span>Escavação {f} (R$/m³)</span>
@@ -171,10 +168,6 @@ export default function BancoCustosView({ parte }: { parte: 'materiais' | 'custo
               />
             </label>
           ))}
-          <label className="linha">
-            <span>Reaterro (R$/m³)</span>
-            <CampoNumero valor={banco.reaterro} casas={2} aoMudar={(v) => v != null && set('reaterro', v)} />
-          </label>
           <label className="linha">
             <span>BDI (%)</span>
             <CampoNumero valor={banco.bdi} aoMudar={(v) => v != null && set('bdi', v)} />
@@ -205,15 +198,10 @@ export default function BancoCustosView({ parte }: { parte: 'materiais' | 'custo
               ))}
             </select>
           </label>
-          <label className="linha">
-            <span>Reaterro compactado (padrão)</span>
-            <select value={banco.aterroCompactadoPadrao ? 's' : 'n'} onChange={(e) => set('aterroCompactadoPadrao', e.target.value === 's')}>
-              <option value="n">Não</option>
-              <option value="s">Sim (+30% de empolamento)</option>
-            </select>
-          </label>
         </div>
       </section>
+
+      <ReaterroNbr />
 
       <section>
         <h3>Tubos</h3>

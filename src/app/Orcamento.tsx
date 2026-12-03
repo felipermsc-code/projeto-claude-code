@@ -147,7 +147,16 @@ function PorTrecho({ nome }: { nome: string }) {
         'Largura vala (m)',
         ...FAIXAS_ESCAVACAO.map((f) => `Escavação ${f} (m³)`),
         'Escavação total (m³)',
-        'Reaterro (m³)',
+        'Extensão real do tubo (m)',
+        'Leito (m³)',
+        'Envoltória lateral (m³)',
+        'Envoltória superior (m³)',
+        'Reaterro final (m³)',
+        'Sub-base (m³)',
+        'Base (m³)',
+        'Material selecionado importado (m³)',
+        'Material de reaterro importado (m³)',
+        'Bota-fora empolado (m³)',
         'Escoramento',
         'Área escoramento (m²)',
         'Pavimento',
@@ -163,7 +172,16 @@ function PorTrecho({ nome }: { nome: string }) {
         q.larguraVala,
         ...q.escavacaoFaixas,
         q.escavacao,
+        q.extensaoReal,
+        q.leito,
+        q.envoltoriaLateral,
+        q.envoltoriaSuperior,
         q.reaterro,
+        q.subBase,
+        q.base,
+        q.materialSelecionado,
+        q.materialReaterro,
+        q.botaFora,
         nomeEsc(q.escoramentoId),
         q.areaEscoramento,
         nomePav(q.pavimentoId),
@@ -188,8 +206,10 @@ function PorTrecho({ nome }: { nome: string }) {
             <th>Prof. vala mont/jus (m)</th>
             <th>Larg. vala (m)</th>
             <th>Escavação (m³)</th>
-            <th>Reaterro (m³)</th>
-            <th>Compactado</th>
+            <th title="Leito, envoltória lateral e envoltória superior">Leito + envoltória (m³)</th>
+            <th>Reaterro final (m³)</th>
+            <th>Base + sub-base (m³)</th>
+            <th title="Volume empolado">Bota-fora (m³)</th>
             <th>Escoramento</th>
             <th>Área escor. (m²)</th>
             <th>Pavimento</th>
@@ -212,18 +232,10 @@ function PorTrecho({ nome }: { nome: string }) {
                 </td>
                 <td className="calc">{fmt(q.larguraVala)}</td>
                 <td className="calc">{fmt(q.escavacao)}</td>
+                <td className="calc">{fmt(q.leito + q.envoltoriaLateral + q.envoltoriaSuperior)}</td>
                 <td className="calc">{fmt(q.reaterro)}</td>
-                <td>
-                  <select
-                    aria-label="Reaterro compactado"
-                    value={t.aterroCompactado == null ? '' : t.aterroCompactado ? 's' : 'n'}
-                    onChange={(e) => atualizarTrecho(t.id, { aterroCompactado: e.target.value === '' ? null : e.target.value === 's' })}
-                  >
-                    <option value="">Padrão ({banco.aterroCompactadoPadrao ? 'sim' : 'não'})</option>
-                    <option value="s">Sim</option>
-                    <option value="n">Não</option>
-                  </select>
-                </td>
+                <td className="calc">{fmt(q.base + q.subBase)}</td>
+                <td className="calc">{fmt(q.botaFora)}</td>
                 <td>
                   <select
                     aria-label="Escoramento"

@@ -32,8 +32,9 @@ export function useOrcamento(): Orcamento {
   const rede = useProjeto((s) => s.projeto.rede)
   const materiais = useProjeto((s) => s.projeto.materiais)
   const banco = useProjeto((s) => s.projeto.banco)
+  const berco = useProjeto((s) => s.projeto.parametros.alturaBerco)
   const resultado = useResultado()
-  return orcarMemo(rede, resultado, materiais, banco)
+  return orcarMemo(rede, resultado, materiais, banco, berco)
 }
 
 const planoMemo = memo((rede: Parameters<typeof planoEscavacao>[0], res: ResultadoCalculo, banco: BancoCustos) =>

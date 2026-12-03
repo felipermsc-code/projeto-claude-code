@@ -53,7 +53,6 @@ export interface Trecho {
   // quantitativos (null/ausente = padrão do banco de custos)
   pavimentoId?: string | null
   escoramentoId?: string | null
-  aterroCompactado?: boolean | null
 }
 
 export interface Rede {

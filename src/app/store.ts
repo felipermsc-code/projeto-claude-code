@@ -72,6 +72,8 @@ export function normalizar(p: Partial<Projeto>): Projeto {
     banco: {
       ...base.banco,
       ...(p.banco ?? {}),
+      premissas: { ...base.banco.premissas, ...(p.banco?.premissas ?? {}) },
+      servicos: { ...base.banco.servicos, ...(p.banco?.servicos ?? {}) },
       // critério antigo "nr18" (h/2) passa a ser NBR 17015 (h/2, mínimo 1 m)
       ...((p.banco?.criterioBotaFora as string) === 'nr18' ? { criterioBotaFora: 'nbr17015' as const } : {}),
       // acrescenta escoramentos padrão que não existiam em versões anteriores

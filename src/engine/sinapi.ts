@@ -176,6 +176,9 @@ export function aplicarSinapi(banco: BancoCustos, itens: Map<string, ItemSinapi>
     escoramentos: banco.escoramentos.map((e) => ({ ...e, custo: preco(e.codigo, `escoramento ${e.nome}`, 'm2') ?? e.custo })),
     escavacao: banco.escavacao.map((v, i) => preco(banco.codigosEscavacao?.[i], `escavação faixa ${i + 1}`, 'm3') ?? v) as BancoCustos['escavacao'],
     reaterro: preco(banco.codigoReaterro, 'reaterro', 'm3') ?? banco.reaterro,
+    servicos: Object.fromEntries(
+      Object.entries(banco.servicos ?? {}).map(([k, v]) => [k, { ...v, preco: preco(v.codigo, k, 'm3') ?? v.preco }]),
+    ) as BancoCustos['servicos'],
     referenciaSinapi: referencia,
   }
   return { banco: b, atualizados, naoEncontrados, avisosUnidade }

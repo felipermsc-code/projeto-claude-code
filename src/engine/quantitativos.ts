@@ -57,6 +57,47 @@ export interface Escoramento {
   codigo?: string | null
 }
 
+/**
+ * Premissas do reaterro e da recomposição (detalhe de vala da NBR 17015,
+ * tubos flexíveis). Frações em 0–1. A espessura do leito de assentamento é
+ * a altura do berço dos parâmetros de cálculo, que também aprofunda a vala.
+ */
+export interface PremissasReaterro {
+  /** sobrelargura do corte do pavimento por lado (m); null = NBR 17015 (0,15 m na rua, 0,10 m no passeio) */
+  sobrelarguraPavimento: number | null
+  /** espessura do pavimento removido e reposto (m) */
+  espessuraPavimento: number
+  /** 1ª e 2ª camadas da envoltória superior, acima da geratriz superior (m) */
+  camada1: number
+  camada2: number
+  /** diâmetro externo / DN */
+  fatorDiametroExterno: number
+  /** empolamento do material transportado para bota-fora */
+  empolamento: number
+  /** fração do reaterro final feita com o solo escavado */
+  reaproveitamentoReaterro: number
+  /** fração do leito e da envoltória feita com o solo escavado (apto) */
+  soloAptoEnvoltoria: number
+  /** fração da extensão em área pavimentada */
+  fracaoPavimentada: number
+  /** espessuras de sub-base e de base (BGS) a recompor (m) */
+  espessuraSubBase: number
+  espessuraBase: number
+}
+
+export type ServicoReaterro = 'leito' | 'envoltoria' | 'materialSelecionado' | 'materialReaterro' | 'base' | 'subBase' | 'botaFora'
+
+/** Serviços de reaterro e recomposição cobrados por m³. */
+export const SERVICOS_REATERRO: [ServicoReaterro, string][] = [
+  ['leito', 'Leito de assentamento (lançamento e compactação controlada)'],
+  ['envoltoria', 'Envoltória lateral e superior (compactação cuidadosa)'],
+  ['materialSelecionado', 'Fornecimento de material selecionado (leito e envoltória)'],
+  ['materialReaterro', 'Fornecimento de material para o reaterro final'],
+  ['subBase', 'Sub-base recomposta e compactada'],
+  ['base', 'Base de brita graduada simples (BGS) recomposta e compactada'],
+  ['botaFora', 'Carga, transporte e bota-fora do material excedente'],
+]
+
 export interface BancoCustos {
   tubos: PrecoTubo[]
   pvs: TipoPV[]
@@ -64,15 +105,17 @@ export interface BancoCustos {
   escoramentos: Escoramento[]
   /** R$/m³ por faixa de profundidade: 0–2, 2–4, 4–6, acima de 6 m */
   escavacao: [number, number, number, number]
-  /** R$/m³ */
+  /** reaterro final compactado (R$/m³) */
   reaterro: number
+  premissas: PremissasReaterro
+  /** preços (R$/m³) e códigos SINAPI dos serviços de reaterro e recomposição */
+  servicos: Record<ServicoReaterro, { preco: number; codigo?: string | null }>
   /** % sobre o custo direto */
   bdi: number
   pavimentoPadraoId: string
   escoramentoAutomatico: boolean
   /** escoramento usado quando o automático está desligado */
   escoramentoPadraoId: string
-  aterroCompactadoPadrao: boolean
   /** larguras de vala: NBR 17015 (Tabela B.1), tabela de solos da CORSAN ou tabelas por material */
   criterioVala: 'nbr17015' | 'corsan' | 'manual'
   soloPadrao: TipoSolo
@@ -84,8 +127,6 @@ export interface BancoCustos {
   referenciaSinapi?: string
 }
 
-/** Fator de empolamento aplicado ao reaterro compactado. */
-export const EMPOLAMENTO_COMPACTADO = 1.3
 export const FAIXAS_ESCAVACAO = ['0 a 2 m', '2 a 4 m', '4 a 6 m', 'acima de 6 m'] as const
 const LIMITES_FAIXA = [0, 2, 4, 6, Infinity]
 
@@ -179,9 +220,23 @@ export interface QuantTrecho {
   /** volume de escavação por faixa de profundidade (m³) */
   escavacaoFaixas: [number, number, number, number]
   escavacao: number
+  /** comprimento real (inclinado) do tubo (m) */
+  extensaoReal: number
   volumeTubo: number
+  /** camadas da vala (m³): leito, envoltória lateral (sem o tubo) e superior */
+  leito: number
+  envoltoriaLateral: number
+  envoltoriaSuperior: number
+  /** reaterro final compactado (m³) */
   reaterro: number
-  aterroCompactado: boolean
+  /** sub-base e base recompostas (m³) */
+  subBase: number
+  base: number
+  /** materiais trazidos de fora (m³, compactado) */
+  materialSelecionado: number
+  materialReaterro: number
+  /** volume transportado para bota-fora, já empolado (m³) */
+  botaFora: number
   escoramentoId: string
   areaEscoramento: number
   pavimentoId: string
@@ -222,6 +277,101 @@ export function volumesPorFaixa(L: number, B: number, h0: number, h1: number): [
   return v
 }
 
+export const PREMISSAS_PADRAO: PremissasReaterro = {
+  sobrelarguraPavimento: null,
+  espessuraPavimento: 0.05,
+  camada1: 0.15,
+  camada2: 0.15,
+  fatorDiametroExterno: 1,
+  empolamento: 1.2,
+  reaproveitamentoReaterro: 1,
+  soloAptoEnvoltoria: 0,
+  fracaoPavimentada: 1,
+  espessuraSubBase: 0,
+  espessuraBase: 0.05,
+}
+
+/** Pavimento com estrutura (base/sub-base) a recompor: leito de rua com custo de recomposição. */
+export function pavimentado(p: Pavimento | undefined): boolean {
+  return !!p && !p.passeio && p.recomposicao > 0
+}
+
+/**
+ * Camadas da vala conforme o detalhe de reaterro da NBR 17015 (tubo
+ * flexível), de baixo para cima: leito de assentamento, envoltória lateral
+ * (até a geratriz superior), envoltória superior em duas camadas, reaterro
+ * final e, na parte pavimentada, sub-base, base e pavimento. Onde a vala é
+ * rasa demais, as camadas de cima são cortadas. A escavação usa a extensão
+ * horizontal; tubo, leito e envoltória, o comprimento real inclinado.
+ */
+export function camadasVala(
+  L: number,
+  desnivel: number,
+  B: number,
+  h0: number,
+  h1: number,
+  diametro: number,
+  leito: number,
+  pr: PremissasReaterro,
+  comPavimento: boolean,
+) {
+  const Lr = Math.hypot(L, desnivel)
+  const k = L > 0 ? Lr / L : 1
+  const De = (diametro / 1000) * pr.fatorDiametroExterno
+  const areaTubo = (Math.PI * De * De) / 4
+  const envSup = pr.camada1 + pr.camada2
+  const fp = comPavimento ? pr.fracaoPavimentada : 0
+  const estrutura = pr.espessuraPavimento + pr.espessuraBase + pr.espessuraSubBase
+  let vLeito = 0
+  let vLat = 0
+  let vTubo = 0
+  let vSup = 0
+  let vSub = 0
+  let vBase = 0
+  let vReat = 0
+  const N = 100
+  const dx = L / N
+  for (let i = 0; i < N; i++) {
+    const h = h0 + ((h1 - h0) * (i + 0.5)) / N
+    let resto = h
+    const eL = Math.min(leito, resto)
+    resto -= eL
+    const eLat = Math.min(De, resto)
+    resto -= eLat
+    // estrutura do pavimento tem prioridade sobre a envoltória superior e o reaterro
+    const est = Math.min(estrutura, resto)
+    const eSub = Math.max(0, Math.min(pr.espessuraSubBase, est - pr.espessuraPavimento - pr.espessuraBase))
+    const eBase = Math.max(0, Math.min(pr.espessuraBase, est - pr.espessuraPavimento))
+    const livre = resto - est * fp
+    const eSup = Math.min(envSup, livre)
+    const tubo = De > 0 ? areaTubo * (eLat / De) : 0
+    vLeito += B * eL * dx * k
+    vTubo += tubo * dx * k
+    vLat += (B * eLat - tubo) * dx * k
+    vSup += B * eSup * dx * k
+    vSub += B * eSub * fp * dx
+    vBase += B * eBase * fp * dx
+    vReat += B * Math.max(0, livre - eSup) * dx
+  }
+  const selecionado = vLeito + vLat + vSup
+  const reaproveitado = vReat * pr.reaproveitamentoReaterro + selecionado * pr.soloAptoEnvoltoria
+  // volume escavado = soma das camadas, do tubo e do pavimento removido
+  const escavado = B * ((h0 + h1) / 2) * L
+  return {
+    extensaoReal: Lr,
+    volumeTubo: vTubo,
+    leito: vLeito,
+    envoltoriaLateral: vLat,
+    envoltoriaSuperior: vSup,
+    reaterro: vReat,
+    subBase: vSub,
+    base: vBase,
+    materialSelecionado: selecionado * (1 - pr.soloAptoEnvoltoria),
+    materialReaterro: vReat * (1 - pr.reaproveitamentoReaterro),
+    botaFora: Math.max(0, escavado - reaproveitado) * pr.empolamento,
+  }
+}
+
 export function escoramentoAutomatico(banco: BancoCustos, profMax: number): Escoramento | undefined {
   const lista = banco.escoramentos
   return (
@@ -235,7 +385,10 @@ export function orcar(
   res: ResultadoCalculo,
   materiais: Material[],
   banco: BancoCustos,
+  /** espessura do leito de assentamento = altura do berço dos parâmetros (m) */
+  alturaBerco = 0,
 ): Orcamento {
+  const pr = { ...PREMISSAS_PADRAO, ...banco.premissas }
   const avisos: string[] = []
   const mats = new Map(materiais.map((m) => [m.id, m]))
   const trechos = new Map(rede.trechos.map((t) => [t.id, t]))
@@ -273,19 +426,26 @@ export function orcar(
       : Math.max(larguraVala(tabelaDoMaterial(mats.get(r.materialId)), r.diametro, hMed, e?.classe ?? 'sem'), pt?.larguraMinima ?? 0)
     const faixas = volumesPorFaixa(L, B, h0, h1)
     const escavacao = faixas.reduce((a, b) => a + b, 0)
-    const D = r.diametro / 1000
-    const volumeTubo = (Math.PI * D * D * L) / 4
-    const compactado = t.aterroCompactado ?? banco.aterroCompactadoPadrao
-    const reaterro = Math.max(0, escavacao - volumeTubo) * (compactado ? EMPOLAMENTO_COMPACTADO : 1)
+    const c = camadasVala(L, r.cotaColetorMontante - r.cotaColetorJusante, B, h0, h1, r.diametro, alturaBerco, pr, pavimentado(p))
     const areaEscoramento = 2 * L * hMed
-    const areaPavimento = (larg ? larg.pavimento : B) * L
+    const sobrelargura = pr.sobrelarguraPavimento
+    const largPav = sobrelargura != null ? B + 2 * sobrelargura : larg ? larg.pavimento : B
+    const areaPavimento = largPav * L * pr.fracaoPavimentada
     if (!pt) avisos.push(`Sem preço para tubo ${mats.get(r.materialId)?.nome ?? r.materialId} DN ${r.diametro}`)
+    const sv = (k: ServicoReaterro) => banco.servicos[k]?.preco ?? 0
     const custoDireto =
       faixas.reduce((s, v, i) => s + v * banco.escavacao[i], 0) +
-      reaterro * banco.reaterro +
+      c.leito * sv('leito') +
+      (c.envoltoriaLateral + c.envoltoriaSuperior) * sv('envoltoria') +
+      c.reaterro * banco.reaterro +
+      c.materialSelecionado * sv('materialSelecionado') +
+      c.materialReaterro * sv('materialReaterro') +
+      c.subBase * sv('subBase') +
+      c.base * sv('base') +
+      c.botaFora * sv('botaFora') +
       areaEscoramento * (e?.custo ?? 0) +
       areaPavimento * ((p?.retirada ?? 0) + (p?.recomposicao ?? 0)) +
-      L * ((pt?.fornecimento ?? 0) + (pt?.assentamento ?? 0))
+      c.extensaoReal * ((pt?.fornecimento ?? 0) + (pt?.assentamento ?? 0))
     qt.push({
       trechoId: r.trechoId,
       extensao: L,
@@ -297,9 +457,7 @@ export function orcar(
       larguraVala: B,
       escavacaoFaixas: faixas,
       escavacao,
-      volumeTubo,
-      reaterro,
-      aterroCompactado: compactado,
+      ...c,
       escoramentoId: e?.id ?? '',
       areaEscoramento,
       pavimentoId: p?.id ?? '',
@@ -319,7 +477,7 @@ export function orcar(
   for (const q of qt) {
     const k = `${q.materialId}|${q.diametro}`
     const x = tubos.get(k) ?? { mid: q.materialId, d: q.diametro, L: 0 }
-    x.L += q.extensao
+    x.L += q.extensaoReal
     tubos.set(k, x)
   }
   for (const { mid, d, L } of [...tubos.values()].sort((a, b) => a.mid.localeCompare(b.mid) || a.d - b.d)) {
@@ -346,8 +504,24 @@ export function orcar(
   FAIXAS_ESCAVACAO.forEach((f, i) =>
     item('Movimento de terra', `Escavação de vala, profundidade ${f}`, qt.reduce((s, q) => s + q.escavacaoFaixas[i], 0), 'm³', banco.escavacao[i]),
   )
-  const reat = qt.reduce((s, q) => s + q.reaterro, 0)
-  item('Movimento de terra', 'Reaterro de vala' + (qt.some((q) => q.aterroCompactado) ? ' (compactado com empolamento de 30%)' : ''), reat, 'm³', banco.reaterro)
+  const soma = (f: (q: QuantTrecho) => number) => qt.reduce((s, q) => s + f(q), 0)
+  const sv = (k: ServicoReaterro) => banco.servicos[k]?.preco ?? 0
+  const cm = (m: number) => `${Math.round(m * 100)} cm`
+  const pct = (f: number) => `${Math.round(f * 100)}%`
+  const MT = 'Movimento de terra'
+  item(MT, `Leito de assentamento em material selecionado (e = ${cm(alturaBerco)}), compactação controlada`, soma((q) => q.leito), 'm³', sv('leito'))
+  item(MT, 'Envoltória lateral do tubo em material selecionado, compactação cuidadosa', soma((q) => q.envoltoriaLateral), 'm³', sv('envoltoria'))
+  item(
+    MT,
+    `Envoltória superior (${cm(pr.camada1 + pr.camada2)} acima da geratriz superior, camadas de ${cm(pr.camada1)} e ${cm(pr.camada2)}), compactação cuidadosa`,
+    soma((q) => q.envoltoriaSuperior),
+    'm³',
+    sv('envoltoria'),
+  )
+  item(MT, 'Reaterro final compactado em camadas ≤ 20 cm, GC ≥ 95% do Proctor Normal', soma((q) => q.reaterro), 'm³', banco.reaterro)
+  item(MT, `Fornecimento de material selecionado para leito e envoltória (solo escavado apto: ${pct(pr.soloAptoEnvoltoria)})`, soma((q) => q.materialSelecionado), 'm³', sv('materialSelecionado'))
+  item(MT, `Fornecimento de material para o reaterro final (reaproveitamento do solo: ${pct(pr.reaproveitamentoReaterro)})`, soma((q) => q.materialReaterro), 'm³', sv('materialReaterro'))
+  item(MT, `Carga, transporte e bota-fora do material excedente (empolamento ${pct(pr.empolamento - 1)})`, soma((q) => q.botaFora), 'm³', sv('botaFora'))
 
   for (const e of banco.escoramentos) {
     const a = qt.filter((q) => q.escoramentoId === e.id).reduce((s, q) => s + q.areaEscoramento, 0)
@@ -358,6 +532,8 @@ export function orcar(
     item('Pavimentação', `Retirada de pavimento – ${p.nome}`, p.retirada > 0 ? a : 0, 'm²', p.retirada)
     item('Pavimentação', `Recomposição de pavimento – ${p.nome}`, p.recomposicao > 0 ? a : 0, 'm²', p.recomposicao)
   }
+  item('Pavimentação', `Sub-base recomposta e compactada (e = ${cm(pr.espessuraSubBase)})`, soma((q) => q.subBase), 'm³', sv('subBase'))
+  item('Pavimentação', `Base de BGS recomposta e compactada, ≥ 100% da densidade máxima (e = ${cm(pr.espessuraBase)})`, soma((q) => q.base), 'm³', sv('base'))
 
   const custoDireto = itens.reduce((s, i) => s + i.total, 0)
   const bdi = (custoDireto * banco.bdi) / 100

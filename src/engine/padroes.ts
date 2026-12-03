@@ -1,4 +1,4 @@
-import type { BancoCustos, PrecoTubo } from './quantitativos'
+import { PREMISSAS_PADRAO, type BancoCustos, type PrecoTubo } from './quantitativos'
 import type { Material, ParametrosCalculo } from './tipos'
 
 /**
@@ -106,11 +106,20 @@ export const BANCO_PADRAO: BancoCustos = {
   ],
   escavacao: [45, 55, 70, 90],
   reaterro: 35,
+  premissas: { ...PREMISSAS_PADRAO },
+  servicos: {
+    leito: { preco: 60 },
+    envoltoria: { preco: 55 },
+    materialSelecionado: { preco: 80 },
+    materialReaterro: { preco: 45 },
+    subBase: { preco: 120 },
+    base: { preco: 180 },
+    botaFora: { preco: 30 },
+  },
   bdi: 25,
   pavimentoPadraoId: 'asfalto',
   escoramentoAutomatico: true,
   escoramentoPadraoId: 'sem',
-  aterroCompactadoPadrao: false,
   criterioVala: 'nbr17015',
   soloPadrao: 'argila',
   criterioBotaFora: 'nbr17015',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dimensionar } from './dimensionamento'
 import { BANCO_PADRAO, MATERIAIS_PADRAO, PARAMETROS_PADRAO } from './padroes'
-import { EMPOLAMENTO_COMPACTADO, escoramentoAutomatico, larguraVala, orcar, volumesPorFaixa } from './quantitativos'
+import { camadasVala, escoramentoAutomatico, PREMISSAS_PADRAO, larguraVala, orcar, volumesPorFaixa } from './quantitativos'
 import type { No, Rede } from './tipos'
 
 const no = (id: string, x: number, cota: number): No => ({
@@ -71,7 +71,13 @@ describe('orçamento', () => {
     expect(o.trechos).toHaveLength(2)
     for (const q of o.trechos) {
       expect(q.escavacao).toBeCloseTo(q.larguraVala * q.extensao * q.profValaMedia, 2)
-      expect(q.reaterro).toBeCloseTo(q.escavacao - q.volumeTubo, 6)
+      // a vala escavada é preenchida por camadas, tubo e estrutura do pavimento
+      const k = q.extensaoReal / q.extensao
+      const pr = PREMISSAS_PADRAO
+      const pav = q.larguraVala * q.extensao * pr.espessuraPavimento
+      const enchido = (q.leito + q.envoltoriaLateral + q.volumeTubo + q.envoltoriaSuperior) / k + q.reaterro + q.base + q.subBase + pav
+      expect(enchido).toBeCloseTo(q.escavacao, 6)
+      // critério manual sem sobrelargura informada: corte na largura da vala
       expect(q.areaPavimento).toBeCloseTo(q.larguraVala * q.extensao, 9)
     }
     expect(o.trechos[1].pavimentoId).toBe('paralelepipedo')
@@ -84,9 +90,13 @@ describe('orçamento', () => {
     expect(o.total).toBeCloseTo(soma * (1 + BANCO_PADRAO.bdi / 100), 6)
   })
 
-  it('tubulação totaliza a extensão da rede', () => {
-    const forn = o.itens.filter((i) => i.descricao.startsWith('Fornecimento'))
-    expect(forn.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(160, 6)
+  it('tubulação totaliza a extensão real (inclinada) da rede', () => {
+    const forn = o.itens.filter((i) => i.descricao.startsWith('Fornecimento de tubo'))
+    expect(forn.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(
+      o.trechos.reduce((s, q) => s + q.extensaoReal, 0),
+      9,
+    )
+    expect(forn.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(160, 1)
   })
 
   it('PVs cobrados por metro de profundidade', () => {
@@ -95,23 +105,69 @@ describe('orçamento', () => {
     expect(pvs.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(prof, 6)
   })
 
-  it('aterro compactado aplica o empolamento', () => {
-    const r2: Rede = { ...rede, trechos: rede.trechos.map((t) => ({ ...t, aterroCompactado: true })) }
-    const o2 = orcar(r2, res, MATERIAIS_PADRAO, { ...BANCO_PADRAO, criterioVala: 'manual' })
-    expect(o2.trechos[0].reaterro).toBeCloseTo(o.trechos[0].reaterro * EMPOLAMENTO_COMPACTADO, 6)
-  })
-
   it('rede existente fica fora do orçamento', () => {
     const r2: Rede = { ...rede, trechos: rede.trechos.map((t) => (t.id === '2' ? { ...t, existente: true, diametroFixo: 150 } : t)) }
     const res2 = dimensionar(r2, PARAMETROS_PADRAO, MATERIAIS_PADRAO)
     const o2 = orcar(r2, res2, MATERIAIS_PADRAO, BANCO_PADRAO)
     expect(o2.trechos.map((q) => q.trechoId)).toEqual(['1'])
-    const forn = o2.itens.filter((i) => i.descricao.startsWith('Fornecimento'))
-    expect(forn.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(80, 6)
+    const forn = o2.itens.filter((i) => i.descricao.startsWith('Fornecimento de tubo'))
+    expect(forn.reduce((s, i) => s + i.quantidade, 0)).toBeCloseTo(80, 1)
   })
 
   it('avisa tubo sem preço no banco', () => {
     const o3 = orcar(rede, res, MATERIAIS_PADRAO, { ...BANCO_PADRAO, tubos: [] })
     expect(o3.avisos[0]).toContain('Sem preço')
+  })
+
+  it('sobrelargura informada nas premissas define o corte do pavimento', () => {
+    const b = { ...BANCO_PADRAO, premissas: { ...PREMISSAS_PADRAO, sobrelarguraPavimento: 0.2, fracaoPavimentada: 0.5 } }
+    const o4 = orcar(rede, res, MATERIAIS_PADRAO, b, 0.05)
+    for (const q of o4.trechos) expect(q.areaPavimento).toBeCloseTo((q.larguraVala + 0.4) * q.extensao * 0.5, 9)
+    expect(o4.itens.some((i) => i.descricao.startsWith('Leito de assentamento') && i.descricao.includes('5 cm'))).toBe(true)
+  })
+})
+
+describe('camadas do reaterro (NBR 17015)', () => {
+  const pr = PREMISSAS_PADRAO
+  // vala de 10 m, 0,60 m de largura e 1,50 m de profundidade, PVC DN 150, leito de 5 cm
+  const c = camadasVala(10, 0, 0.6, 1.5, 1.5, 150, 0.05, pr, true)
+  const tubo = (Math.PI * 0.15 ** 2 * 10) / 4
+
+  it('leito, envoltórias, base e reaterro final', () => {
+    expect(c.leito).toBeCloseTo(0.6 * 0.05 * 10, 9)
+    expect(c.volumeTubo).toBeCloseTo(tubo, 9)
+    expect(c.envoltoriaLateral).toBeCloseTo(0.6 * 0.15 * 10 - tubo, 9)
+    expect(c.envoltoriaSuperior).toBeCloseTo(0.6 * 0.3 * 10, 9)
+    expect(c.base).toBeCloseTo(0.6 * 0.05 * 10, 9)
+    expect(c.subBase).toBe(0)
+    // 1,50 − leito 0,05 − tubo 0,15 − envoltória 0,30 − base 0,05 − pavimento 0,05
+    expect(c.reaterro).toBeCloseTo(0.6 * 0.9 * 10, 9)
+  })
+
+  it('materiais importados e bota-fora empolado', () => {
+    expect(c.materialSelecionado).toBeCloseTo(c.leito + c.envoltoriaLateral + c.envoltoriaSuperior, 9)
+    expect(c.materialReaterro).toBe(0)
+    expect(c.botaFora).toBeCloseTo((9 - c.reaterro) * 1.2, 9)
+    const sem = camadasVala(10, 0, 0.6, 1.5, 1.5, 150, 0.05, { ...pr, reaproveitamentoReaterro: 0 }, true)
+    expect(sem.materialReaterro).toBeCloseTo(sem.reaterro, 9)
+    expect(sem.botaFora).toBeCloseTo(9 * 1.2, 9)
+  })
+
+  it('vala rasa: a estrutura do pavimento corta a envoltória superior', () => {
+    const r = camadasVala(10, 0, 0.6, 0.4, 0.4, 150, 0.05, pr, true)
+    expect(r.envoltoriaSuperior).toBeCloseTo(0.6 * 0.1 * 10, 9)
+    expect(r.reaterro).toBe(0)
+  })
+
+  it('sem pavimento não há base e o espaço vira reaterro', () => {
+    const r = camadasVala(10, 0, 0.6, 1.5, 1.5, 150, 0.05, pr, false)
+    expect(r.base).toBe(0)
+    expect(r.reaterro).toBeCloseTo(0.6 * 1.0 * 10, 9)
+  })
+
+  it('tubo, leito e envoltória usam o comprimento inclinado', () => {
+    const r = camadasVala(10, 1, 0.6, 1.5, 1.5, 150, 0.05, pr, true)
+    expect(r.extensaoReal).toBeCloseTo(Math.hypot(10, 1), 9)
+    expect(r.leito).toBeCloseTo(0.6 * 0.05 * Math.hypot(10, 1), 9)
   })
 })

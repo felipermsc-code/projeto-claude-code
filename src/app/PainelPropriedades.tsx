@@ -314,16 +314,6 @@ export default function PainelPropriedades() {
                 ))}
               </select>
             </Linha>
-            <Linha rotulo="Reaterro compactado">
-              <select
-                value={t.aterroCompactado == null ? '' : t.aterroCompactado ? 's' : 'n'}
-                onChange={(e) => atualizarTrecho(t.id, { aterroCompactado: e.target.value === '' ? null : e.target.value === 's' })}
-              >
-                <option value="">Padrão do projeto</option>
-                <option value="s">Sim</option>
-                <option value="n">Não</option>
-              </select>
-            </Linha>
             {q && (
               <div className="resumo">
                 <Valor rotulo="Largura da vala" v={fmt(q.larguraVala)} un="m" />

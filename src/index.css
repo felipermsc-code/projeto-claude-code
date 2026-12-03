@@ -802,3 +802,46 @@ input.fixado {
 .modal.largo {
   width: min(1180px, 100%);
 }
+.reaterro {
+  display: grid;
+  grid-template-columns: 470px 1fr;
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+@media (max-width: 1000px) {
+  .reaterro {
+    grid-template-columns: 1fr;
+  }
+}
+.detalhe-vala {
+  width: 100%;
+  max-width: 470px;
+  background: #fff;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+.grade-campos.premissas {
+  grid-template-columns: 1fr;
+}
+.grade-campos.premissas .linha {
+  grid-template-columns: 1fr 120px;
+}
+.aviso-campo {
+  color: #8a5a00;
+  font-size: 13px;
+}
+.tabela.servicos {
+  max-width: 900px;
+}
+.tabela.servicos td input {
+  width: 100%;
+}
+.criterios {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.criterios summary {
+  cursor: pointer;
+  font-weight: 600;
+}
