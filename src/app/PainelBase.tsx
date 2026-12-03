@@ -7,7 +7,7 @@ export default function PainelBase({ mostrar, aoMostrar }: { mostrar: boolean; a
   const base = useProjeto((s) => s.projeto.base)
   const nos = useProjeto((s) => s.projeto.rede.nos)
   const { calcularCotas, removerBase, setMensagem, alterar } = useProjeto()
-  const [aberto, setAberto] = useState(true)
+  const [aberto, setAberto] = useState(false)
   if (!base) return null
   const pendentes = nos.filter((n) => n.cotaTerreno == null).length
 
