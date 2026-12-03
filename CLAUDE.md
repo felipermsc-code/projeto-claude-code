@@ -1,0 +1,108 @@
+# Rede de Esgoto — notas do projeto
+
+Aplicação web (React + TypeScript + Vite) para projeto de redes coletoras de
+esgoto sanitário. Nasceu como sucessora moderna de um programa descontinuado
+(CEsg 7.0.1, FCTH/2002): recria suas funções a partir do manual, sem copiar
+nome, marca ou banco de preços. O usuário é engenheiro e projeta redes reais
+(atua no RS, concessionária de referência: CORSAN). Toda a interface e as
+mensagens são em **português do Brasil**, com vírgula decimal.
+
+Publicado no GitHub Pages: https://felipermsc-code.github.io/projeto-claude-code/
+(o workflow `.github/workflows/pages.yml` testa, compila e publica a cada push na `main`).
+
+## Como trabalhar
+
+```bash
+npm install
+npm run dev     # servidor local (porta 5173)
+npm test        # testes do motor (vitest) — rodar antes de todo commit
+npx tsc -b      # checagem de tipos
+npm run build
+```
+
+- Testar mudanças de interface no navegador (Playwright já instalado). O
+  botão "Exemplo" foi removido; para carregar o projeto de exemplo num teste:
+  `await import('/src/app/exemplo.ts')` + `useProjeto.getState().carregar(...)`.
+- Este ambiente não acessa tiles de mapa, OpenTopoData/Open-Elevation nem o
+  site publicado: não dá para testar daqui o fundo do mapa nem as cotas por satélite.
+- Em testes de download no Chromium sem locale, nomes com acento viram
+  "download": lançar o navegador com `LANG=C.UTF-8`.
+- Commits pequenos, mensagem em português explicando o porquê.
+
+## Estrutura
+
+- `src/engine/` — motor de cálculo puro (sem React), com testes:
+  `hidraulica`, `dimensionamento`, `topologia`, `quantitativos`,
+  `escavacao`, `topografia`, `sinapi`, `padroes`, `tipos`.
+- `src/app/` — interface. Estado em `store.ts` (zustand, desfazer/refazer,
+  salvamento automático em IndexedDB via `persistencia.ts`). Cálculos
+  memorizados em `resultado.ts` (`useResultado`, `useOrcamento`, `usePlanoEscavacao`).
+- Desenhos técnicos: `plantas.ts` registra entidades num `Desenho`
+  (`desenho.ts`), convertido para DXF R12 (`dxfEscrita.ts`), DWG ou a
+  pré-visualização SVG (`VisualizadorDesenho.tsx`). Planta, perfil e planta
+  de escavação saem sempre do mesmo desenho.
+
+## Decisões técnicas (não desfazer sem motivo)
+
+### Hidráulica — validada contra o CEsg
+- Fórmula universal na forma para **condutos livres**: termo de rugosidade
+  `k/(12·Rh)` (não `k/(3,71·D)`). Com isso, 7 trechos reais do CEsg batem
+  com < 1 % na velocidade (`validacao-cesg.test.ts`).
+- Curva de rugosidade "superior" calibrada com os k reportados pelo CEsg.
+- Declividade mínima calculada pela tensão trativa (com σ=1 Pa e n=0,013
+  reproduz `0,0055·Qi^-0,47` da NBR 9649). A **declividade mínima
+  construtiva** é piso; o usuário trabalha com **0,01 m/m** (configurável
+  em Parâmetros → Dados gerais), confirmado comparando com o CEsg.
+- Vazões: início com K2, fim com K1·K2, taxa linear sobre a extensão total,
+  vazão mínima 1,5 l/s.
+
+### Cotas e PVs
+- Recobrimento mínimo medido da **geratriz superior** do tubo (padrão 0,90 m).
+- Saída do PV concorda pela geratriz superior com o tubo de chegada mais baixo.
+- **Cota de fundo fixa num PV**: a saída começa nesse fundo; o tubo que
+  chega é calculado normalmente (declividade mínima + recobrimento) e chega
+  onde resultar — a diferença até o fundo é **degrau** (tubo de queda acima
+  do degrau máximo, padrão 0,65 m). A chegada só sobe ao fundo se o tubo
+  calculado ficaria abaixo dele. (Houve um erro anterior que forçava a
+  chegada ao fundo no PV final — não repetir.)
+- Profundidade da vala = profundidade do coletor + altura do berço (padrão 0,
+  como no CEsg).
+- Derivações: nó com várias saídas divide a vazão pelas frações informadas
+  (ou igualmente). Trecho "existente": só verificado, fora do orçamento.
+
+### Escavação (prioridade: ABNT → NR-18 → CORSAN)
+- Larguras de vala: **NBR 17015:2023, Anexo B, Tabela B.1 (esgoto)** é o
+  padrão. Na linha DN 1000 / 2–4 m / especial a norma imprime "2,0";
+  adotado **2,20** (provável erro tipográfico).
+- Tipo de escoramento: a NBR 17015 o deixa ao cálculo; o programa sugere um
+  tipo indicativo pela profundidade e solo (lógica da CORSAN mapeada para os
+  tipos do Anexo C). Escoramento obrigatório acima de 1,25 m (NR-18 18.7.2.8).
+- Material escavado: **max(h/2; 1,00 m)** da borda (NBR 17015 4.2.6/4.2.7;
+  NR-18 18.7.2.7 exige faixa de 1 m livre de cargas). Alternativa CORSAN: max(h; 1,00 m).
+  A regra antiga "h/2 sem mínimo" era da NR-18 revogada — não usar.
+- Remoção de pavimento: vala + 0,15 m por lado na rua, 0,10 m no passeio.
+- Tabela de solos da CORSAN (Caderno de Encargos, Cap. 04) mantida como alternativa.
+
+### Exportação
+- DWG gerado com `@node-projects/acad-ts` (MIT), carregado sob demanda, no
+  formato **AutoCAD 2000 (AC1015)**: é o que o LibreDWG lê sem avisos
+  (2004+ geram aviso não crítico até em desenho vazio). Validado com dois
+  leitores; falta confirmação do usuário no AutoCAD.
+- Espessura de linha por camada (rede 0,50 mm, PVs 0,35, textos 0,18…),
+  também gravada no DWG. Textos dimensionados para a escala de impressão
+  (2 mm no papel).
+- Rótulo do PV: cota do terreno sobre um traço, cota de fundo embaixo e a
+  altura de escavação ao lado (pedido do usuário; igual no mapa, na planta e no DXF/DWG).
+
+### Interface
+- O usuário quer que as plantas tenham a mesma legibilidade da tela de traçado.
+- Mapa pode ser desligado ("Sem mapa"): só o CAD importado como base.
+- Banco de custos fica dentro de Orçamento → "Preços e materiais" (a aba
+  separada foi removida a pedido). Preços padrão são ilustrativos; podem ser
+  ligados ao SINAPI por código.
+- README.md foi esvaziado de propósito pelo usuário; não recriar.
+
+## Pendências e ideias
+- Confirmar os DWG no AutoCAD e a importação com uma planilha SINAPI real.
+- Ainda não suportado: tabela de rochas da CORSAN, leitura de DWG (só DXF),
+  exportação .xlsx (hoje CSV).
