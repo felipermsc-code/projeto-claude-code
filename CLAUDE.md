@@ -107,8 +107,17 @@ npm run build
 - Espessura de linha por camada (rede 0,50 mm, PVs 0,35, textos 0,18…),
   também gravada no DWG. Textos dimensionados para a escala de impressão
   (2 mm no papel).
-- Rótulo do PV: cota do terreno sobre um traço, cota de fundo embaixo e a
-  altura de escavação ao lado (pedido do usuário; igual no mapa, na planta e no DXF/DWG).
+- Rótulo do PV (pedido do usuário; igual no traçado, na planta e no DWG):
+  nome em cima, cota do terreno sobre um traço, cota de fundo embaixo e a
+  altura de escavação do lado oposto à linha de chamada. O traço continua a
+  **linha de chamada** até o PV; o bloco espelha conforme o lado. Arrastável
+  na Planta da rede e no traçado (Selecionar); posição em metros em
+  `projeto.rotulos` (fora da rede, para não refazer o cálculo). Padrão:
+  acima e à esquerda (`rotuloPadrao`). No traçado o comprimento da chamada
+  é limitado (28–140 px) para ficar legível em qualquer zoom.
+- Cotas do coletor na saída e na chegada de cada tubo, alinhadas com ele,
+  junto aos PVs; na chegada, se a cota não coincidir com o fundo do PV,
+  **"DG: x,xx"** abaixo (do outro lado do tubo). Camada `ESG-TXT-COTA`.
 
 ### Interface
 - O usuário quer que as plantas tenham a mesma legibilidade da tela de traçado.

@@ -195,6 +195,7 @@ export default function MapView() {
       m.addSource('trechos', { type: 'geojson', data: VAZIO })
       m.addSource('nos', { type: 'geojson', data: VAZIO })
       m.addSource('guia', { type: 'geojson', data: VAZIO })
+      m.addSource('cotas-tubo', { type: 'geojson', data: VAZIO })
 
       m.addLayer({
         id: 'trechos-selecao',
@@ -280,6 +281,25 @@ export default function MapView() {
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
         },
+      })
+      // cotas do coletor na saída e na chegada, alinhadas com o tubo, e degrau
+      m.addLayer({
+        id: 'cotas-tubo',
+        type: 'symbol',
+        source: 'cotas-tubo',
+        minzoom: 17,
+        layout: {
+          'text-field': ['get', 'txt'],
+          'text-font': ['Open Sans Semibold'],
+          'text-size': 10,
+          'text-rotate': ['get', 'rot'],
+          'text-rotation-alignment': 'map',
+          'text-anchor': ['get', 'anc'],
+          'text-offset': ['get', 'off'],
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: { 'text-color': ['get', 'cor'], 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
       })
       setPronto(true)
     })
@@ -463,6 +483,30 @@ export default function MapView() {
         }
       })
     ;(m.getSource('trechos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: trechos })
+
+    // cotas de saída e chegada (e degrau) junto aos PVs, alinhadas com o tubo
+    const cotas: GeoJSON.Feature[] = []
+    const resNos = new Map(resultado.nos.map((x) => [x.noId, x]))
+    for (const t of rede.trechos) {
+      const a = nos.get(t.noMontante)
+      const b = nos.get(t.noJusante)
+      const r = resT.get(t.id)
+      if (a?.lon == null || b?.lon == null || !r) continue
+      const th = Math.atan2(b.y - a.y, b.x - a.x)
+      const virado = Math.cos(th) < 0
+      const rot = -(((virado ? th + Math.PI : th) * 180) / Math.PI)
+      const ponto = (lon: number, lat: number, txt: string, anc: string, off: [number, number], cor = '#7a1d6f'): GeoJSON.Feature => ({
+        type: 'Feature',
+        properties: { txt, rot, anc, off, cor },
+        geometry: { type: 'Point', coordinates: [lon, lat] },
+      })
+      cotas.push(ponto(a.lon, a.lat!, fmt(r.cotaColetorMontante, 3), virado ? 'bottom-right' : 'bottom-left', [virado ? -1.2 : 1.2, -0.2]))
+      cotas.push(ponto(b.lon, b.lat!, fmt(r.cotaColetorJusante, 3), virado ? 'bottom-left' : 'bottom-right', [virado ? 1.2 : -1.2, -0.2]))
+      const fundo = resNos.get(t.noJusante)?.cotaFundo
+      const dg = fundo != null ? r.cotaColetorJusante - fundo : 0
+      if (dg > 0.005) cotas.push(ponto(b.lon, b.lat!, `DG: ${fmt(dg, 2)}`, virado ? 'top-left' : 'top-right', [virado ? 1.2 : -1.2, 0.3], '#d1342f'))
+    }
+    ;(m.getSource('cotas-tubo') as GeoJSONSource).setData({ type: 'FeatureCollection', features: cotas })
     ;(m.getSource('nos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: pontos })
     if (!tracandoDe) (m.getSource('guia') as GeoJSONSource).setData(VAZIO)
   }, [pronto, rede, resultado, selecao, tracandoDe, berco, rotulos, zoomR])

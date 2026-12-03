@@ -27,7 +27,7 @@ export function desenharPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlan
   w.escalaTracejado = op.escala / 500
   const rPV = 0.0012 * op.escala
   w.camada('ESG-REDE', 5, 0.5).camada('ESG-REDE-EXISTENTE', 8, 0.35).camada('ESG-PV', 7, 0.35).camada('ESG-SETA', 1, 0.18)
-  w.camada('ESG-TXT-TRECHO', 7, 0.18).camada('ESG-TXT-PV', 6, 0.18).camada('ESG-TXT-PROF', 7, 0.25)
+  w.camada('ESG-TXT-TRECHO', 7, 0.18).camada('ESG-TXT-PV', 6, 0.18).camada('ESG-TXT-PROF', 7, 0.25).camada('ESG-TXT-COTA', 6, 0.18)
   const mat = (id: string) => p.materiais.find((m) => m.id === id)?.nome.replace(/\s*\(.*\)\s*/, '') ?? id
 
   const base = p.base
@@ -90,6 +90,26 @@ export function desenharPlanta(p: Projeto, res: ResultadoCalculo, op: OpcoesPlan
         1,
         0,
       )
+    // cotas do coletor na saída (junto ao PV de montante) e na chegada (junto
+    // ao de jusante), alinhadas com o tubo; degrau "DG" abaixo da chegada
+    if (r) {
+      const virado = ux < 0 // texto girado 180° para ficar legível: lido de b para a
+      const hc = h * 0.8
+      const dS = rPV + h * 0.5
+      const sx = a.x + ux * dS
+      const sy = a.y + uy * dS
+      const cx = b.x - ux * dS
+      const cy = b.y - uy * dS
+      const acima = h * 0.35
+      w.texto('ESG-TXT-COTA', sx + nx * acima, sy + ny * acima, hc, br(r.cotaColetorMontante, 3), ang, virado ? 2 : 0, 0)
+      w.texto('ESG-TXT-COTA', cx + nx * acima, cy + ny * acima, hc, br(r.cotaColetorJusante, 3), ang, virado ? 0 : 2, 0)
+      const fundo = resN.get(t.noJusante)?.cotaFundo
+      const dg = fundo != null ? r.cotaColetorJusante - fundo : 0
+      if (dg > 0.005) {
+        const abaixo = h * 0.35 + hc
+        w.texto('ESG-TXT-COTA', cx - nx * abaixo, cy - ny * abaixo, hc, `DG: ${br(dg, 2)}`, ang, virado ? 0 : 2, 0)
+      }
+    }
   }
 
   // PV: rótulo ligado ao PV por linha de chamada. A linha chega à ponta do
