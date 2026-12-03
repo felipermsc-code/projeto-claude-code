@@ -44,7 +44,7 @@ export default function DialogoSinapi({ aoFechar }: { aoFechar: () => void }) {
       if (!l.itens.size && !l.ufs.length) throw new Error('Não encontrei colunas de código e preço/custo na planilha.')
       setPlanilhas(ps)
       setNomeArq(f.name)
-      setUf(l.ufs.includes('RS') ? 'RS' : (l.ufs[0] ?? ''))
+      setUf(l.ufs.includes('SC') ? 'SC' : (l.ufs[0] ?? ''))
     } catch (x) {
       setErro((x as Error).message)
       setPlanilhas(null)

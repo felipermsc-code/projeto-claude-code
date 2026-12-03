@@ -127,8 +127,8 @@ export const BANCO_PADRAO: BancoCustos = {
     { id: 'especial', nome: 'Especial', classe: 'especial', profMin: 4, profMax: 6, custo: 70 },
     { id: 'metalico', nome: 'Metálico-madeira', classe: 'metalico', profMin: 6, profMax: 99, custo: 120 },
     // tipos da tabela da CORSAN (usados quando o critério de vala é CORSAN)
-    { id: 'blindagem-leve', nome: 'Blindagem leve', classe: 'descontinuo', profMin: 1.26, profMax: 1.99, custo: 35, codigo: '101596' }, // TIPO BLINDAGEM, PROF. 1,5 A 3,0 M, LARGURA < 1,5 M
-    { id: 'blindagem-pesada', nome: 'Blindagem pesada', classe: 'especial', profMin: 3, profMax: 5.99, custo: 80 },
+    { id: 'blindagem-leve', nome: 'Blindagem leve', classe: 'descontinuo', profMin: 1.26, profMax: 1.99, custo: 35, codigo: '101602' }, // TIPO BLINDAGEM, PROF. 1,5 A 3,0 M, LARGURA < 1,5 M (execução, não inclui material)
+    { id: 'blindagem-pesada', nome: 'Blindagem pesada', classe: 'especial', profMin: 3, profMax: 5.99, custo: 80, codigo: '101604' }, // TIPO BLINDAGEM, PROF. 3,0 A 4,5 M, LARGURA < 1,5 M (execução, não inclui material)
     { id: 'estaca-prancha', nome: 'Estaca-prancha', classe: 'metalico', profMin: 6, profMax: 99, custo: 150 },
   ],
   escavacao: [45, 55, 70, 90],
@@ -163,6 +163,10 @@ export const BANCO_PADRAO: BancoCustos = {
  * (mesmo tubo, PV, pavimento, escoramento ou serviço). Códigos já
  * informados pelo usuário não são alterados.
  */
+// Códigos padrão de versões anteriores que não existem na tabela SINAPI de
+// referência do usuário: trocados pelo padrão atual ao abrir o projeto.
+const CODIGOS_SUBSTITUIDOS = new Set(['101596'])
+
 export function completarCodigos(b: BancoCustos): BancoCustos {
   const P = BANCO_PADRAO
   const vazio = (c: string | null | undefined) => !c?.trim()
@@ -187,7 +191,7 @@ export function completarCodigos(b: BancoCustos): BancoCustos {
         codigoRecomposicao: vazio(p.codigoRecomposicao) ? (d?.codigoRecomposicao ?? null) : p.codigoRecomposicao,
       }
     }),
-    escoramentos: b.escoramentos.map((e) => ({ ...e, codigo: vazio(e.codigo) ? (P.escoramentos.find((x) => x.id === e.id)?.codigo ?? null) : e.codigo })),
+    escoramentos: b.escoramentos.map((e) => ({ ...e, codigo: vazio(e.codigo) || CODIGOS_SUBSTITUIDOS.has(e.codigo!) ? (P.escoramentos.find((x) => x.id === e.id)?.codigo ?? null) : e.codigo })),
     codigosEscavacao: [0, 1, 2, 3].map((i) => (vazio(b.codigosEscavacao?.[i]) ? (P.codigosEscavacao?.[i] ?? null) : b.codigosEscavacao![i])),
     codigoReaterro: vazio(b.codigoReaterro) ? (P.codigoReaterro ?? null) : b.codigoReaterro,
     servicos: Object.fromEntries(

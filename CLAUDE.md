@@ -4,7 +4,8 @@ Aplicação web (React + TypeScript + Vite) para projeto de redes coletoras de
 esgoto sanitário. Nasceu como sucessora moderna de um programa descontinuado
 (CEsg 7.0.1, FCTH/2002): recria suas funções a partir do manual, sem copiar
 nome, marca ou banco de preços. O usuário é engenheiro e projeta redes reais
-(atua no RS, concessionária de referência: CORSAN). Toda a interface e as
+(atua no RS, concessionária de referência: CORSAN; **mas o orçamento é para
+Santa Catarina** — preços SINAPI de SC, UF padrão da importação = SC). Toda a interface e as
 mensagens são em **português do Brasil**, com vírgula decimal.
 
 Publicado no GitHub Pages: https://felipermsc-code.github.io/projeto-claude-code/
@@ -103,11 +104,16 @@ npm run build
   editada na planilha, grava no lugar de origem do banco
   (`definirCodigoItem`, pela `chave`). Envoltória lateral e superior
   compartilham o mesmo serviço (e código).
+- **Tabela de referência de códigos**: `referencias/sinapi-2023-03.tsv`
+  (insumos e composições SINAPI 03/2023, só código/unidade/descrição, sem
+  preço; enviada pelo usuário como base de pesquisa). Procurar códigos ali
+  (`grep`) antes de usar outro código.
 - **Códigos SINAPI padrão** (`padroes.ts`, conferidos em buscadorsinapi.com.br,
-  ref. out/2026), só onde a unidade bate: tubo PVC (insumos 36365, 41936,
+  ref. out/2026, e na tabela de referência), só onde a unidade bate: tubo PVC (insumos 36365, 41936,
   41930…; assentamento 90733–90739), leito/envoltória 93382, areia 368,
   reaterro 93378, base BGS 101849, retirada de asfalto 97636, escoramentos
-  101572/101578/101586/101596. `completarCodigos` preenche só os vazios de
+  101572/101578/101586, blindagem 101602/101604 (o antigo 101596 não existe
+  na tabela de referência; `completarCodigos` o substitui). `completarCodigos` preenche só os vazios de
   projetos salvos. Sem código (unidade diferente ou faixa diferente):
   escavação (faixas do programa 0–2/2–4… ≠ SINAPI ≤1,5/1,5–3/3–4,5/4,5–6),
   PV (SINAPI = base UN + acréscimo m + tampão), bota-fora (carga m³ +

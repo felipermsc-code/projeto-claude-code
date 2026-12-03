@@ -148,6 +148,11 @@ describe('orçamento', () => {
     expect(b.servicos.base).toEqual({ preco: 1, codigo: '101849' })
   })
 
+  it('troca o código antigo da blindagem pelo da tabela SINAPI de referência', () => {
+    const salvo = { ...BANCO_PADRAO, escoramentos: BANCO_PADRAO.escoramentos.map((e) => (e.id === 'blindagem-leve' ? { ...e, codigo: '101596' } : e)) }
+    expect(completarCodigos(salvo).escoramentos.find((e) => e.id === 'blindagem-leve')?.codigo).toBe('101602')
+  })
+
   it('sobrelargura informada nas premissas define o corte do pavimento', () => {
     const b = { ...BANCO_PADRAO, premissas: { ...PREMISSAS_PADRAO, sobrelarguraPavimento: 0.2, fracaoPavimentada: 0.5 } }
     const o4 = orcar(rede, res, MATERIAIS_PADRAO, b, 0.05)
