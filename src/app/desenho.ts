@@ -159,7 +159,9 @@ export async function paraDwg(d: Desenho): Promise<Blob> {
     } else if (e.t === 'texto') {
       const t = new A.TextEntity()
       t.value = e.s
-      t.height = e.h
+      // no AutoCAD a altura do texto é a das maiúsculas; na tela é o corpo da
+      // fonte. Converte para o texto sair do mesmo tamanho do programa.
+      t.height = e.h * ALTURA_MAIUSCULA_ARIAL
       t.rotation = (e.rot * Math.PI) / 180
       t.insertPoint = xyz(e.x, e.y)
       t.alignmentPoint = xyz(e.x, e.y)
@@ -187,6 +189,9 @@ function pesoDwg(mm: number): number {
   const v = mm * 100
   return PESOS_DWG.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))
 }
+
+/** Altura das maiúsculas da Arial em relação ao corpo da fonte. */
+export const ALTURA_MAIUSCULA_ARIAL = 0.716
 
 /** Larguras de caractere da Arial (fração da altura do texto). */
 const LARGURA_ARIAL: Record<string, number> = (() => {

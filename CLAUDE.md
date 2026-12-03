@@ -104,6 +104,10 @@ npm run build
   calcula o ponto de inserção pela largura da Arial (`larguraTexto`).
 - No rótulo do PV, nome, cotas e altura de escavação têm a mesma fonte, cor
   e altura (pedido do usuário).
+- Altura de texto: no programa é o corpo da fonte; no AutoCAD é a altura das
+  maiúsculas. O DWG grava `h × 0,716` (`ALTURA_MAIUSCULA_ARIAL`) para o texto
+  sair na mesma proporção da tela.
+- Planta da rede: trecho com "nome - material DN" e "L=… i=…" (sem Qf, a pedido).
 
 ### Exportação
 - DWG gerado com `@node-projects/acad-ts` (MIT), carregado sob demanda, no
