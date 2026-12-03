@@ -246,7 +246,11 @@ export interface QuantTrecho {
 
 export interface ItemOrcamento {
   grupo: string
+  /** identificador estável do item (para as observações editadas pelo usuário) */
+  chave: string
   descricao: string
+  /** observação automática (critérios e premissas) */
+  observacao: string
   quantidade: number
   unidade: string
   custoUnitario: number
@@ -468,10 +472,13 @@ export function orcar(
 
   // ---------- planilha orçamentária ----------
   const itens: ItemOrcamento[] = []
-  const item = (grupo: string, descricao: string, quantidade: number, unidade: string, custoUnitario: number) => {
+  const item = (grupo: string, chave: string, descricao: string, quantidade: number, unidade: string, custoUnitario: number, observacao = '') => {
     if (quantidade <= 1e-9) return
-    itens.push({ grupo, descricao, quantidade, unidade, custoUnitario, total: quantidade * custoUnitario })
+    itens.push({ grupo, chave, descricao, quantidade, unidade, custoUnitario, total: quantidade * custoUnitario, observacao })
   }
+  const cm = (m: number) => `${Math.round(m * 100)} cm`
+  const pct = (f: number) => `${Math.round(f * 100)}%`
+  const br2 = (v: number) => v.toFixed(2).replace('.', ',')
 
   const tubos = new Map<string, { mid: string; d: number; L: number }>()
   for (const q of qt) {
@@ -483,8 +490,9 @@ export function orcar(
   for (const { mid, d, L } of [...tubos.values()].sort((a, b) => a.mid.localeCompare(b.mid) || a.d - b.d)) {
     const pt = precoTubo(mid, d)
     const nome = `${mats.get(mid)?.nome ?? mid} DN ${d}`
-    item('Tubulação', `Fornecimento de tubo ${nome}`, L, 'm', pt?.fornecimento ?? 0)
-    item('Tubulação', `Assentamento de tubo ${nome}`, L, 'm', pt?.assentamento ?? 0)
+    const obs = 'Extensão real (inclinada) dos trechos'
+    item('Tubulação', `tubo-forn|${mid}|${d}`, `Fornecimento de tubo ${nome}`, L, 'm', pt?.fornecimento ?? 0, obs)
+    item('Tubulação', `tubo-assent|${mid}|${d}`, `Assentamento de tubo ${nome}`, L, 'm', pt?.assentamento ?? 0, obs)
   }
 
   const pvs = new Map<string, { n: number; prof: number }>()
@@ -498,42 +506,44 @@ export function orcar(
   for (const [sigla, { n, prof }] of [...pvs].sort()) {
     const tipo = banco.pvs.find((p) => p.sigla === sigla)
     if (!tipo) avisos.push(`Tipo de PV ${sigla} sem custo no banco`)
-    item('Poços de visita e similares', `${tipo?.descricao ?? sigla} (${sigla}) – ${n} un, prof. média ${(prof / n).toFixed(2).replace('.', ',')} m`, prof, 'm', tipo?.custoPorMetro ?? 0)
+    item('Poços de visita e similares', `pv|${sigla}`, `${tipo?.descricao ?? sigla} (${sigla})`, prof, 'm', tipo?.custoPorMetro ?? 0, `${n} un, profundidade média ${br2(prof / n)} m`)
   }
 
+  const MT = 'Movimento de terra'
   FAIXAS_ESCAVACAO.forEach((f, i) =>
-    item('Movimento de terra', `Escavação de vala, profundidade ${f}`, qt.reduce((s, q) => s + q.escavacaoFaixas[i], 0), 'm³', banco.escavacao[i]),
+    item(MT, `escavacao|${i}`, `Escavação de vala, profundidade ${f}`, qt.reduce((s, q) => s + q.escavacaoFaixas[i], 0), 'm³', banco.escavacao[i], 'Volume pela extensão horizontal; larguras da NBR 17015 (Tabela B.1)'),
   )
   const soma = (f: (q: QuantTrecho) => number) => qt.reduce((s, q) => s + f(q), 0)
   const sv = (k: ServicoReaterro) => banco.servicos[k]?.preco ?? 0
-  const cm = (m: number) => `${Math.round(m * 100)} cm`
-  const pct = (f: number) => `${Math.round(f * 100)}%`
-  const MT = 'Movimento de terra'
-  item(MT, `Leito de assentamento em material selecionado (e = ${cm(alturaBerco)}), compactação controlada`, soma((q) => q.leito), 'm³', sv('leito'))
-  item(MT, 'Envoltória lateral do tubo em material selecionado, compactação cuidadosa', soma((q) => q.envoltoriaLateral), 'm³', sv('envoltoria'))
+  item(MT, 'leito', 'Leito de assentamento', soma((q) => q.leito), 'm³', sv('leito'), `Material selecionado (Anexo E da NBR 17015), e = ${cm(alturaBerco)}, compactação controlada`)
+  item(MT, 'envoltoria-lateral', 'Envoltória lateral do tubo', soma((q) => q.envoltoriaLateral), 'm³', sv('envoltoria'), 'Material selecionado, compactação cuidadosa, sem deformar ou deslocar o tubo; descontado o volume do tubo')
   item(
     MT,
-    `Envoltória superior (${cm(pr.camada1 + pr.camada2)} acima da geratriz superior, camadas de ${cm(pr.camada1)} e ${cm(pr.camada2)}), compactação cuidadosa`,
+    'envoltoria-superior',
+    'Envoltória superior',
     soma((q) => q.envoltoriaSuperior),
     'm³',
     sv('envoltoria'),
+    `${cm(pr.camada1 + pr.camada2)} acima da geratriz superior, em camadas de ${cm(pr.camada1)} e ${cm(pr.camada2)}; compactação cuidadosa (manual ou adensamento hidráulico)`,
   )
-  item(MT, 'Reaterro final compactado em camadas ≤ 20 cm, GC ≥ 95% do Proctor Normal', soma((q) => q.reaterro), 'm³', banco.reaterro)
-  item(MT, `Fornecimento de material selecionado para leito e envoltória (solo escavado apto: ${pct(pr.soloAptoEnvoltoria)})`, soma((q) => q.materialSelecionado), 'm³', sv('materialSelecionado'))
-  item(MT, `Fornecimento de material para o reaterro final (reaproveitamento do solo: ${pct(pr.reaproveitamentoReaterro)})`, soma((q) => q.materialReaterro), 'm³', sv('materialReaterro'))
-  item(MT, `Carga, transporte e bota-fora do material excedente (empolamento ${pct(pr.empolamento - 1)})`, soma((q) => q.botaFora), 'm³', sv('botaFora'))
+  item(MT, 'reaterro', 'Reaterro final compactado', soma((q) => q.reaterro), 'm³', banco.reaterro, 'Camadas ≤ 20 cm, GC ≥ 95% do Proctor Normal (quando não especificado em projeto)')
+  item(MT, 'material-selecionado', 'Fornecimento de material selecionado para leito e envoltória', soma((q) => q.materialSelecionado), 'm³', sv('materialSelecionado'), `Solo escavado apto ao leito/envoltória: ${pct(pr.soloAptoEnvoltoria)}`)
+  item(MT, 'material-reaterro', 'Fornecimento de material para o reaterro final', soma((q) => q.materialReaterro), 'm³', sv('materialReaterro'), `Reaproveitamento do solo escavado: ${pct(pr.reaproveitamentoReaterro)}`)
+  item(MT, 'bota-fora', 'Carga, transporte e bota-fora do material excedente', soma((q) => q.botaFora), 'm³', sv('botaFora'), `Escavação menos o solo reaproveitado, com empolamento de ${pct(pr.empolamento - 1)}`)
 
   for (const e of banco.escoramentos) {
     const a = qt.filter((q) => q.escoramentoId === e.id).reduce((s, q) => s + q.areaEscoramento, 0)
-    if (e.custo > 0) item('Escoramento', `Escoramento ${e.nome}`, a, 'm²', e.custo)
+    if (e.custo > 0) item('Escoramento', `escoramento|${e.id}`, `Escoramento ${e.nome}`, a, 'm²', e.custo, 'Área das duas paredes da vala; obrigatório acima de 1,25 m (NR-18)')
   }
+  const sobre = pr.sobrelarguraPavimento
+  const obsCorte = `Largura da vala + ${sobre != null ? `${br2(sobre)} m` : '0,15 m (rua) / 0,10 m (passeio)'} por lado; ${pct(pr.fracaoPavimentada)} da extensão pavimentada`
   for (const p of banco.pavimentos) {
     const a = qt.filter((q) => q.pavimentoId === p.id).reduce((s, q) => s + q.areaPavimento, 0)
-    item('Pavimentação', `Retirada de pavimento – ${p.nome}`, p.retirada > 0 ? a : 0, 'm²', p.retirada)
-    item('Pavimentação', `Recomposição de pavimento – ${p.nome}`, p.recomposicao > 0 ? a : 0, 'm²', p.recomposicao)
+    item('Pavimentação', `pav-retirada|${p.id}`, `Retirada de pavimento – ${p.nome}`, p.retirada > 0 ? a : 0, 'm²', p.retirada, obsCorte)
+    item('Pavimentação', `pav-recomp|${p.id}`, `Recomposição de pavimento – ${p.nome}`, p.recomposicao > 0 ? a : 0, 'm²', p.recomposicao, `${obsCorte}; espessura ${cm(pr.espessuraPavimento)}`)
   }
-  item('Pavimentação', `Sub-base recomposta e compactada (e = ${cm(pr.espessuraSubBase)})`, soma((q) => q.subBase), 'm³', sv('subBase'))
-  item('Pavimentação', `Base de BGS recomposta e compactada, ≥ 100% da densidade máxima (e = ${cm(pr.espessuraBase)})`, soma((q) => q.base), 'm³', sv('base'))
+  item('Pavimentação', 'sub-base', 'Sub-base recomposta e compactada', soma((q) => q.subBase), 'm³', sv('subBase'), `e = ${cm(pr.espessuraSubBase)}, conforme a estrutura da via`)
+  item('Pavimentação', 'base', 'Base de brita graduada simples (BGS) recomposta e compactada', soma((q) => q.base), 'm³', sv('base'), `e = ${cm(pr.espessuraBase)}, ≥ 100% da densidade aparente máxima de laboratório`)
 
   const custoDireto = itens.reduce((s, i) => s + i.total, 0)
   const bdi = (custoDireto * banco.bdi) / 100

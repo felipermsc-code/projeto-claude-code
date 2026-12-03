@@ -123,7 +123,7 @@ describe('orçamento', () => {
     const b = { ...BANCO_PADRAO, premissas: { ...PREMISSAS_PADRAO, sobrelarguraPavimento: 0.2, fracaoPavimentada: 0.5 } }
     const o4 = orcar(rede, res, MATERIAIS_PADRAO, b, 0.05)
     for (const q of o4.trechos) expect(q.areaPavimento).toBeCloseTo((q.larguraVala + 0.4) * q.extensao * 0.5, 9)
-    expect(o4.itens.some((i) => i.descricao.startsWith('Leito de assentamento') && i.descricao.includes('5 cm'))).toBe(true)
+    expect(o4.itens.some((i) => i.descricao.startsWith('Leito de assentamento') && i.observacao.includes('e = 5 cm'))).toBe(true)
   })
 })
 

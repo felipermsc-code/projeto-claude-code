@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { FAIXAS_ESCAVACAO } from '../engine'
+import { useEffect, useState } from 'react'
+import { FAIXAS_ESCAVACAO, type ItemOrcamento } from '../engine'
 import { baixarArquivo } from './arquivo'
 import { fmt, moeda, useOrcamento } from './resultado'
 import { useProjeto } from './store'
@@ -50,17 +50,46 @@ export default function Orcamento() {
   )
 }
 
+/** Observação do item: texto em várias linhas, gravado ao sair do campo. */
+function CampoObs({ valor, editada, aoMudar }: { valor: string; editada: boolean; aoMudar: (v: string) => void }) {
+  const [texto, setTexto] = useState(valor)
+  useEffect(() => setTexto(valor), [valor])
+  return (
+    <textarea
+      rows={1}
+      value={texto}
+      aria-label="Observações"
+      className={editada ? 'editada' : undefined}
+      title={editada ? 'Observação editada. Apague o texto para voltar à observação automática.' : 'Observação automática (clique para editar)'}
+      onChange={(e) => setTexto(e.target.value)}
+      onBlur={() => texto !== valor && aoMudar(texto)}
+      onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), (e.target as HTMLTextAreaElement).blur())}
+    />
+  )
+}
+
 function Planilha({ nome, bdi }: { nome: string; bdi: number }) {
   const o = useOrcamento()
+  const editadas = useProjeto((s) => s.projeto.obsOrcamento)
+  const alterar = useProjeto((s) => s.alterar)
+  const obs = (i: ItemOrcamento) => editadas?.[i.chave] ?? i.observacao
+  const editar = (i: ItemOrcamento, v: string) =>
+    alterar((p) => {
+      const m = { ...p.obsOrcamento }
+      // texto igual ao automático volta a acompanhar as premissas
+      if (!v.trim() || v.trim() === i.observacao) delete m[i.chave]
+      else m[i.chave] = v.trim()
+      return { ...p, obsOrcamento: m }
+    })
   const grupos = [...new Set(o.itens.map((i) => i.grupo))]
 
   function exportar() {
-    const l: (string | number)[][] = [['Item', 'Descrição', 'Quantidade', 'Unidade', 'Custo unitário (R$)', 'Total (R$)']]
+    const l: (string | number)[][] = [['Item', 'Descrição', 'Quantidade', 'Unidade', 'Custo unitário (R$)', 'Total (R$)', 'Observações']]
     grupos.forEach((g, gi) => {
-      l.push([`${gi + 1}`, g.toUpperCase(), '', '', '', ''])
+      l.push([`${gi + 1}`, g.toUpperCase(), '', '', '', '', ''])
       o.itens
         .filter((i) => i.grupo === g)
-        .forEach((i, k) => l.push([`${gi + 1}.${k + 1}`, i.descricao, i.quantidade, i.unidade, i.custoUnitario, i.total]))
+        .forEach((i, k) => l.push([`${gi + 1}.${k + 1}`, i.descricao, i.quantidade, i.unidade, i.custoUnitario, i.total, obs(i)]))
     })
     l.push(['', 'CUSTO DIRETO', '', '', '', o.custoDireto], ['', `BDI (${bdi}%)`, '', '', '', o.bdi], ['', 'TOTAL', '', '', '', o.total])
     baixarArquivo(`${nome || 'projeto'} - orçamento.csv`, csv(l))
@@ -80,6 +109,7 @@ function Planilha({ nome, bdi }: { nome: string; bdi: number }) {
             <th>Un.</th>
             <th>Custo unit.</th>
             <th>Total</th>
+            <th>Observações</th>
           </tr>
         </thead>
         <tbody>
@@ -90,6 +120,7 @@ function Planilha({ nome, bdi }: { nome: string; bdi: number }) {
                 <td>{gi + 1}</td>
                 <td colSpan={4}>{g}</td>
                 <td>{moeda(itens.reduce((s, i) => s + i.total, 0))}</td>
+                <td />
               </tr>,
               ...itens.map((i, k) => (
                 <tr key={`${g}${k}`}>
@@ -101,6 +132,9 @@ function Planilha({ nome, bdi }: { nome: string; bdi: number }) {
                   <td className="un">{i.unidade}</td>
                   <td>{moeda(i.custoUnitario)}</td>
                   <td>{moeda(i.total)}</td>
+                  <td className="obs">
+                    <CampoObs valor={obs(i)} editada={editadas?.[i.chave] != null} aoMudar={(v) => editar(i, v)} />
+                  </td>
                 </tr>
               )),
             ]
@@ -109,16 +143,19 @@ function Planilha({ nome, bdi }: { nome: string; bdi: number }) {
             <td />
             <td colSpan={4}>Custo direto</td>
             <td>{moeda(o.custoDireto)}</td>
+            <td />
           </tr>
           <tr className="soma">
             <td />
             <td colSpan={4}>BDI ({fmt(bdi, 1)}%)</td>
             <td>{moeda(o.bdi)}</td>
+            <td />
           </tr>
           <tr className="soma total">
             <td />
             <td colSpan={4}>Total</td>
             <td>{moeda(o.total)}</td>
+            <td />
           </tr>
         </tbody>
       </table>

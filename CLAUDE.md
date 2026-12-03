@@ -95,6 +95,10 @@ npm run build
   Escavação pela extensão horizontal; tubo, leito e envoltória pelo
   comprimento inclinado. Base/sub-base só em pavimento de rua com custo de
   recomposição. O antigo "reaterro compactado +30%" por trecho foi removido.
+- Planilha orçamentária com coluna **Observações** (pedido do usuário):
+  texto automático do motor (`ItemOrcamento.observacao`: espessuras,
+  compactação, norma) e edição pelo usuário em `projeto.obsOrcamento`, por
+  `chave` estável do item; apagar o texto volta ao automático. Vai no CSV.
 - Tabela de solos da CORSAN (Caderno de Encargos, Cap. 04) mantida como alternativa.
 
 ### Formatos de CAD: somente DWG

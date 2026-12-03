@@ -28,6 +28,8 @@ export interface Projeto {
   base?: BaseTopografica
   /** posição dos rótulos dos PVs em relação ao PV (m); fora da rede para não refazer o cálculo */
   rotulos?: Record<string, { dx: number; dy: number }>
+  /** observações da planilha orçamentária editadas pelo usuário, por chave do item */
+  obsOrcamento?: Record<string, string>
 }
 
 export type Ferramenta = 'selecionar' | 'tracar'
