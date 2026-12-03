@@ -4,7 +4,9 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BaseTopografica } from '../engine'
 import { deUTM, paraUTM, type FusoUTM } from './geo'
+import { georreferenciarProjeto, type AlvoGeorref, type LonLat } from './georref'
 import PainelBase from './PainelBase'
+import PainelGeorref, { type EstadoGeorref } from './PainelGeorref'
 import { larguraTexto } from './desenho'
 import { rotuloPadrao } from './plantas'
 import { desenharRotulo, idRotulo, PREFIXO_ROTULO } from './rotuloPV'
@@ -110,6 +112,14 @@ export default function MapView() {
   const base = useProjeto((s) => s.projeto.base)
   const fuso = useProjeto((s) => s.projeto.fuso)
   const [mostrarBase, setMostrarBase] = useState(true)
+  // georreferenciamento por pinos (null = fora do modo)
+  const [georref, setGeorrefEstado] = useState<EstadoGeorref | null>(null)
+  const georrefRef = useRef<EstadoGeorref | null>(null)
+  const setGeorref = (g: EstadoGeorref | null) => {
+    georrefRef.current = g
+    setGeorrefEstado(g)
+  }
+  const baseGeoRef = useRef<ReturnType<typeof baseParaGeoJSON> | null>(null)
 
   // ------------------------------------------------------------ criação
   useEffect(() => {
@@ -123,6 +133,8 @@ export default function MapView() {
       attributionControl: { compact: true },
     })
     mapa.current = m
+    // acesso ao mapa nos testes de navegador (só em desenvolvimento)
+    if (import.meta.env.DEV) (window as unknown as { __mapa?: maplibregl.Map }).__mapa = m
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left')
     if (nos.length) {
@@ -302,8 +314,100 @@ export default function MapView() {
         },
         paint: { 'text-color': ['get', 'cor'], 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
       })
+      // georreferenciamento: prévia do desenho na nova posição e pinos
+      m.addSource('georref-previa', { type: 'geojson', data: VAZIO })
+      m.addSource('georref-pinos', { type: 'geojson', data: VAZIO })
+      m.addLayer({
+        id: 'georref-previa',
+        type: 'line',
+        source: 'georref-previa',
+        paint: { 'line-color': ['get', 'cor'], 'line-width': ['get', 'largura'], 'line-opacity': 0.85, 'line-dasharray': [2, 1.5] },
+      })
+      m.addLayer({
+        id: 'georref-ligacao',
+        type: 'line',
+        source: 'georref-pinos',
+        filter: ['==', ['geometry-type'], 'LineString'],
+        paint: { 'line-color': '#c2255c', 'line-width': 1.5, 'line-dasharray': [1, 1.5] },
+      })
+      m.addLayer({
+        id: 'georref-pinos',
+        type: 'circle',
+        source: 'georref-pinos',
+        filter: ['==', ['geometry-type'], 'Point'],
+        paint: {
+          'circle-radius': 7,
+          'circle-color': ['case', ['get', 'mapa'], '#c2255c', '#ffffff'],
+          'circle-stroke-color': '#c2255c',
+          'circle-stroke-width': 2.5,
+        },
+      })
+      m.addLayer({
+        id: 'georref-pinos-rotulo',
+        type: 'symbol',
+        source: 'georref-pinos',
+        filter: ['==', ['geometry-type'], 'Point'],
+        layout: {
+          'text-field': ['get', 'rotulo'],
+          'text-font': ['Open Sans Semibold'],
+          'text-size': 12,
+          'text-offset': [0, -1.4],
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: { 'text-color': '#c2255c', 'text-halo-color': '#fff', 'text-halo-width': 2 },
+      })
       setPronto(true)
     })
+
+    /**
+     * Clique no modo de georreferenciamento: pinos do desenho se ajustam ao
+     * PV, vértice ou ponto cotado mais próximo (até 14 px); pinos do mapa
+     * ficam onde se clicou.
+     */
+    function proximoPinoGeorref(g: EstadoGeorref, e: MapMouseEvent, m: maplibregl.Map): EstadoGeorref {
+      const clique: LonLat = { lon: e.lngLat.lng, lat: e.lngLat.lat }
+      const noDesenho = (): LonLat => {
+        const tol = 14
+        const sw = m.unproject([e.point.x - tol, e.point.y + tol])
+        const ne = m.unproject([e.point.x + tol, e.point.y - tol])
+        let melhor: LonLat = clique
+        let dMin = tol
+        const testar = (lon: number, lat: number) => {
+          if (lon < sw.lng || lon > ne.lng || lat < sw.lat || lat > ne.lat) return
+          const p = m.project([lon, lat])
+          const d = Math.hypot(p.x - e.point.x, p.y - e.point.y)
+          if (d <= dMin) {
+            dMin = d
+            melhor = { lon, lat }
+          }
+        }
+        const st = useProjeto.getState()
+        if (g.alvo !== 'base') for (const n of st.projeto.rede.nos) if (n.lon != null) testar(n.lon, n.lat!)
+        const bg = baseGeoRef.current
+        if (bg && g.alvo !== 'rede') {
+          for (const fc of [bg.ruas, bg.curvas])
+            for (const f of fc.features) for (const c of (f.geometry as GeoJSON.LineString).coordinates) testar(c[0], c[1])
+          for (const f of bg.pontos.features) {
+            const c = (f.geometry as GeoJSON.Point).coordinates
+            testar(c[0], c[1])
+          }
+        }
+        return melhor
+      }
+      switch (g.etapa) {
+        case 'A':
+          return { ...g, etapa: 'A2', a: { de: noDesenho() } }
+        case 'A2':
+          return { ...g, etapa: 'pronto', a: { ...g.a!, para: clique } }
+        case 'B':
+          return { ...g, etapa: 'B2', b: { de: noDesenho() } }
+        case 'B2':
+          return { ...g, etapa: 'pronto', b: { ...g.b!, para: clique } }
+        default:
+          return g
+      }
+    }
 
     // ---------------------------------------------------------- eventos
     const noSob = (e: MapMouseEvent): string | undefined => {
@@ -325,6 +429,11 @@ export default function MapView() {
     m.on('click', (e) => {
       const st = useProjeto.getState()
       if (!m.getLayer('nos-circulo')) return
+      const g = georrefRef.current
+      if (g) {
+        setGeorref(proximoPinoGeorref(g, e, m))
+        return
+      }
       const no = noSob(e)
       if (st.ferramenta === 'tracar') {
         st.cliqueTracado(e.lngLat.lng, e.lngLat.lat, no)
@@ -361,7 +470,7 @@ export default function MapView() {
 
     m.on('mousedown', (e) => {
       const st = useProjeto.getState()
-      if (st.ferramenta !== 'selecionar' || !m.getLayer('nos-circulo')) return
+      if (georrefRef.current || st.ferramenta !== 'selecionar' || !m.getLayer('nos-circulo')) return
       const no = noSob(e)
       if (!no) {
         const r = rotuloSob(e)
@@ -409,6 +518,10 @@ export default function MapView() {
               }
             : VAZIO,
         )
+      }
+      if (georrefRef.current) {
+        m.getCanvas().style.cursor = 'crosshair'
+        return
       }
       const sobre = noSob(e) || (st.ferramenta === 'selecionar' && trechoSob(e))
       m.getCanvas().style.cursor = sobre ? 'pointer' : st.ferramenta === 'tracar' ? 'crosshair' : ''
@@ -549,6 +662,92 @@ export default function MapView() {
 
   // base topográfica → mapa (convertida de UTM para graus uma vez por base)
   const baseGeo = useMemo(() => (base && fuso ? baseParaGeoJSON(base, fuso) : null), [base, fuso])
+  baseGeoRef.current = baseGeo
+
+  // georreferenciamento: pinos e prévia
+  const [previaGeorref, erroGeorref] = useMemo(() => {
+    if (!georref?.a?.para) return [null, null] as const
+    try {
+      const st = useProjeto.getState()
+      const b = georref.b?.para ? (georref.b as { de: LonLat; para: LonLat }) : null
+      return [georreferenciarProjeto(st.projeto, georref.a as { de: LonLat; para: LonLat }, b, georref.alvo), null] as const
+    } catch (e) {
+      return [null, (e as Error).message] as const
+    }
+  }, [georref])
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || !pronto) return
+    const pinos: GeoJSON.Feature[] = []
+    const pino = (g: LonLat, rotulo: string, noMapa: boolean): GeoJSON.Feature => ({
+      type: 'Feature',
+      properties: { rotulo, mapa: noMapa },
+      geometry: { type: 'Point', coordinates: [g.lon, g.lat] },
+    })
+    for (const [par, n] of [
+      [georref?.a, '1'],
+      [georref?.b, '2'],
+    ] as const) {
+      if (!par?.de) continue
+      pinos.push(pino(par.de, `${n} (desenho)`, false))
+      if (par.para) {
+        pinos.push(pino(par.para, `${n} (mapa)`, true))
+        pinos.push({
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'LineString', coordinates: [[par.de.lon, par.de.lat], [par.para.lon, par.para.lat]] },
+        })
+      }
+    }
+    const previa: GeoJSON.Feature[] = []
+    const q = previaGeorref?.projeto
+    if (q?.fuso && georref) {
+      const ll = ([x, y]: [number, number]) => {
+        const g = deUTM(q.fuso!, x, y)
+        return [g.lon, g.lat]
+      }
+      const linha = (coords: number[][], cor: string, largura: number): GeoJSON.Feature => ({
+        type: 'Feature',
+        properties: { cor, largura },
+        geometry: { type: 'LineString', coordinates: coords },
+      })
+      if (q.base && georref.alvo !== 'rede') {
+        for (const r of q.base.ruas) previa.push(linha(r.map(ll), '#5f3dc4', 1.3))
+        for (const c of q.base.curvas) previa.push(linha(c.pts.map(ll), '#9c6ade', 0.8))
+      }
+      if (georref.alvo !== 'base') {
+        const nos = new Map(q.rede.nos.map((n) => [n.id, n]))
+        for (const t of q.rede.trechos) {
+          const a = nos.get(t.noMontante)
+          const b = nos.get(t.noJusante)
+          if (a && b) previa.push(linha([ll([a.x, a.y]), ll([b.x, b.y])], '#c2255c', 3))
+        }
+      }
+    }
+    ;(m.getSource('georref-pinos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: pinos })
+    ;(m.getSource('georref-previa') as GeoJSONSource).setData({ type: 'FeatureCollection', features: previa })
+    m.getCanvas().style.cursor = georref ? 'crosshair' : ''
+  }, [pronto, georref, previaGeorref])
+
+  function aplicarGeorref() {
+    const g = georrefRef.current
+    if (!g?.a?.para) return
+    const st = useProjeto.getState()
+    try {
+      const b = g.b?.para ? (g.b as { de: LonLat; para: LonLat }) : null
+      const r = st.georreferenciar(g.a as { de: LonLat; para: LonLat }, b, g.alvo)
+      const t = r.transformacao
+      const partes = [`Projeto georreferenciado: deslocamento de ${fmt(t.deslocamento, 2)} m`]
+      if (b) partes.push(`rotação de ${fmt((t.rotacao * 180) / Math.PI, 3)}°`)
+      if (t.discrepancia != null) partes.push(`diferença entre as distâncias dos pinos de ${fmt(t.discrepancia, 2)} m`)
+      let msg = partes.join(', ') + '.'
+      if (r.cotasSatelite) msg += ` ${r.cotasSatelite} PV(s) tinham cota por satélite: consulte o relevo de novo na nova posição.`
+      st.setMensagem(msg)
+      setGeorref(null)
+    } catch (e) {
+      st.setMensagem((e as Error).message)
+    }
+  }
   useEffect(() => {
     const m = mapa.current
     if (!m || !pronto) return
@@ -675,6 +874,17 @@ export default function MapView() {
             Sem mapa
           </button>
         </div>
+        {fuso && (base || rede.nos.some((n) => n.lon != null)) && !georref && (
+          <button
+            onClick={() => {
+              useProjeto.getState().pararTracado()
+              setGeorref({ etapa: 'A', alvo: (base ? 'tudo' : 'rede') as AlvoGeorref })
+            }}
+            title="Levar o DWG importado e a rede à posição real no mapa com pinos"
+          >
+            Georreferenciar
+          </button>
+        )}
         <button className="btn-sec" onClick={enquadrar} title="Ajustar a rede à tela">
           Ver rede inteira
         </button>
@@ -693,8 +903,20 @@ export default function MapView() {
           </button>
         )}
       </div>
-      {base && <PainelBase mostrar={mostrarBase} aoMostrar={setMostrarBase} />}
-      {ferramenta === 'tracar' && (
+      {base && !georref && <PainelBase mostrar={mostrarBase} aoMostrar={setMostrarBase} />}
+      {georref && (
+        <PainelGeorref
+          estado={georref}
+          transformacao={previaGeorref?.transformacao ?? null}
+          erro={erroGeorref}
+          temBase={!!base}
+          temRede={rede.nos.some((n) => n.lon != null)}
+          aoMudar={setGeorref}
+          aoAplicar={aplicarGeorref}
+          aoCancelar={() => setGeorref(null)}
+        />
+      )}
+      {ferramenta === 'tracar' && !georref && (
         <div className="dica">
           {tracandoDe
             ? 'Clique para criar o próximo PV · clique num PV existente para ligar (confluência) · botão direito ou Esc encerra o coletor'

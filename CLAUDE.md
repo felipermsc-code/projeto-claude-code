@@ -186,6 +186,15 @@ npm run build
 ### Interface
 - O usuário quer que as plantas tenham a mesma legibilidade da tela de traçado.
 - Mapa pode ser desligado ("Sem mapa"): só o CAD importado como base.
+- **Georreferenciar** (botão no traçado; pedido do usuário, plantas sem
+  georreferência): 1º par de pinos (ponto do desenho → local no mapa)
+  desloca; 2º par opcional gira. Transformação rígida, escala 1
+  (`engine/georreferencia.ts`); a diferença entre as distâncias dos pares é
+  mostrada. Pino do desenho se ajusta ao PV/vértice/ponto cotado a até 14 px.
+  Move DWG e rede juntos (ou só um), gira os rótulos, troca o fuso pelo do
+  destino (`app/georref.ts`), refaz as cotas automáticas e avisa das cotas
+  por satélite. Um passo de desfazer. Em dev, `window.__mapa` expõe o mapa
+  para testes com Playwright.
 - Materiais e banco de custos ficam no diálogo **Parâmetros**, abas
   "Materiais" (n, k, diâmetros) e "Custos" (BDI, preços, SINAPI). A aba
   Orçamento só mostra planilha e quantitativos (o cartão "Preços e materiais"

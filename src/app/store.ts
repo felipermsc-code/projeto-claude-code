@@ -15,6 +15,7 @@ import {
   type Trecho,
 } from '../engine'
 import { deUTM, fusoPara, paraUTM, type FusoUTM } from './geo'
+import { georreferenciarProjeto, type AlvoGeorref, type ParGeo, type ResultadoGeorref } from './georref'
 import { carregarLocal, salvarLocal } from './persistencia'
 
 export interface Projeto {
@@ -150,6 +151,8 @@ interface Estado {
   finalizarArrasto: (id: string) => void
   importarBase: (dados: Pick<BaseTopografica, 'curvas' | 'ruas' | 'pontos'>, fuso: FusoUTM, substituir: boolean) => void
   removerBase: () => void
+  /** leva DWG e/ou rede à posição real no mapa por um ou dois pares de pinos */
+  georreferenciar: (a: ParGeo, b: ParGeo | null, alvo: AlvoGeorref) => ResultadoGeorref
   /** calcula cotas pela base: 'pendentes' = só nós sem cota; 'automaticas' = todas exceto as digitadas; 'todas' */
   calcularCotas: (quais: 'pendentes' | 'automaticas' | 'todas') => { calculadas: number; falhas: number }
   removerSelecao: () => void
@@ -342,6 +345,16 @@ export const useProjeto = create<Estado>((set, get) => ({
     }),
 
   removerBase: () => get().alterar((p) => ({ ...p, base: undefined })),
+
+  georreferenciar: (a, b, alvo) => {
+    const r = georreferenciarProjeto(get().projeto, a, b, alvo)
+    const q = r.projeto
+    // cotas automáticas (curvas/pontos) refeitas na nova posição relativa
+    const projeto = q.base ? { ...q, rede: { ...q.rede, nos: q.rede.nos.map((n) => comCotaAutomatica(q, n)) } } : q
+    get().alterar(() => projeto)
+    set((s) => ({ carga: s.carga + 1 }))
+    return { ...r, projeto }
+  },
 
   calcularCotas: (quais) => {
     let calculadas = 0

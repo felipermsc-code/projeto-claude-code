@@ -890,3 +890,59 @@ input.fixado {
 .tabela.orcamento td.codigo input:placeholder-shown {
   color: #999;
 }
+
+/* georreferenciamento por pinos */
+.painel-georref {
+  position: absolute;
+  left: 10px;
+  bottom: 40px;
+  background: #fff;
+  border-radius: var(--raio);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22);
+  z-index: 3;
+  width: 320px;
+  max-width: calc(100% - 20px);
+  padding: 10px 12px;
+  font-size: 13px;
+  border-top: 3px solid #c2255c;
+}
+.painel-georref h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.painel-georref .linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.painel-georref .linha select {
+  flex: 1;
+}
+.painel-georref .instrucao {
+  margin: 4px 0 8px;
+  line-height: 1.4;
+}
+.painel-georref .resumo {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+  margin: 0 0 8px;
+}
+.painel-georref .resumo dt {
+  color: var(--texto-2);
+}
+.painel-georref .resumo dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.painel-georref .resumo dd.alerta {
+  color: #c92a2a;
+  font-weight: 600;
+}
+.painel-georref .botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
