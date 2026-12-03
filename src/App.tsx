@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { baixarArquivo } from './app/arquivo'
 import DialogoImportarDwg from './app/DialogoImportarDwg'
 import DialogoParametros from './app/DialogoParametros'
+import { SIMBOLO_URL } from './app/simbolos'
 import Escavacao from './app/Escavacao'
 import MapView from './app/MapView'
 import Orcamento from './app/Orcamento'
@@ -137,7 +138,7 @@ export default function App() {
     <div className="app">
       <header className="topo">
         <div className="marca">
-          <span className="logo" aria-hidden="true">⌁</span>
+          <img className="logo" src={SIMBOLO_URL} alt="" aria-hidden="true" />
           <span className="marca-nome" title="SANCa – projeto de redes coletoras de esgoto">SANCa</span>
           <input
             className="nome-projeto"

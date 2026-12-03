@@ -112,15 +112,9 @@ input.pendente {
   white-space: nowrap;
 }
 .logo {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
-  background: var(--primaria);
-  color: #fff;
-  font-size: 20px;
-  font-weight: 700;
 }
 .nome-projeto {
   font-weight: 600;

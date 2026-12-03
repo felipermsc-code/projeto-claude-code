@@ -4,6 +4,7 @@ import { nomeFuso } from './geo'
 import { Desenho } from './Perfil'
 import { coletores, montarPerfil } from './perfil'
 import { fmt, moeda, statusPorTrecho } from './resultado'
+import { seloSvg, SIMBOLO_SVG } from './simbolos'
 import type { Projeto } from './store'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -54,12 +55,14 @@ export function gerarMemorial(p: Projeto, r: ResultadoCalculo, o: Orcamento): st
   .larga { font-size: 7.5pt; } .larga td, .larga th { padding: 2px 3px; }
   .formula { font-family: 'Cambria Math', 'Times New Roman', serif; font-size: 11pt; margin: 4px 0 4px 20px; }
   .perfil { page-break-inside: avoid; margin: 10px 0; } .perfil svg { width: 100%; height: auto; }
+  .selo { display: flex; align-items: center; gap: 14px; margin-top: 28px; page-break-inside: avoid; }
+  .capa .simbolo { width: 34px; height: 34px; float: right; }
   .capa { border-bottom: 3px solid #1d6fd8; padding-bottom: 10px; margin-bottom: 10px; }
   .nota { color: #555; font-size: 9pt; } .erro { color: #b00; } .barra { position: sticky; top: 0; background: #fff; padding: 8px 0; text-align: right; }
   @media print { .barra { display: none; } body { padding: 0; } }
 </style></head><body>
 <div class="barra"><button onclick="window.print()">Imprimir / salvar em PDF</button></div>
-<div class="capa"><h1>Memorial descritivo e de cálculo</h1>
+<div class="capa">${SIMBOLO_SVG.replace('<svg ', '<svg class="simbolo" ')}<h1>Memorial descritivo e de cálculo</h1>
 <div><b>Rede coletora de esgoto sanitário – ${esc(p.nome)}</b></div>
 <div class="nota">Emitido em ${hoje} pelo SANCa${p.fuso ? ` · Coordenadas ${nomeFuso(p.fuso)}` : ''}</div></div>
 
@@ -181,5 +184,7 @@ ${linha(['Custo direto', '', '', '', moeda(o.custoDireto)])}
 ${linha([`BDI (${fmt(p.banco.bdi, 1)}%)`, '', '', '', moeda(o.bdi)])}
 ${linha(['Total', '', '', '', moeda(o.total)])}</table>
 <p class="nota">Preços conforme o banco de custos do projeto. Larguras de vala por diâmetro, profundidade e tipo de escoramento; escavação com uma composição por trecho, pela profundidade média e pela largura da vala.</p>
+
+<div class="selo">${seloSvg(hoje)}<div class="nota">Documento gerado pelo SANCa em ${hoje}.<br>Os cálculos devem ser conferidos pelo responsável técnico.</div></div>
 </body></html>`
 }

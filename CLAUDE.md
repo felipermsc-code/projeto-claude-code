@@ -200,6 +200,10 @@ npm run build
   Orçamento só mostra planilha e quantitativos (o cartão "Preços e materiais"
   foi retirado a pedido). Preços padrão são ilustrativos; podem ser ligados
   ao SINAPI por código.
+- **Símbolos** (escolha do usuário, `app/simbolos.ts`): ícone = PV visto de
+  cima com tubos (cabeçalho, capa do memorial, `public/favicon.svg`); a
+  **pegada** com a almofada em forma de tubo com lâmina d'água é o **selo**
+  no fim do memorial (com a data).
 - Nome **SANCa** no cabeçalho, no título da aba ("projeto – SANCa") e no
   memorial. Chaves internas (`rede-esgoto` no IndexedDB/localStorage e
   `banco-custos-rede-esgoto` nos arquivos de banco) ficam como estão, para
