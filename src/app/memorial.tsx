@@ -61,7 +61,7 @@ export function gerarMemorial(p: Projeto, r: ResultadoCalculo, o: Orcamento): st
 <div class="barra"><button onclick="window.print()">Imprimir / salvar em PDF</button></div>
 <div class="capa"><h1>Memorial descritivo e de cálculo</h1>
 <div><b>Rede coletora de esgoto sanitário – ${esc(p.nome)}</b></div>
-<div class="nota">Emitido em ${hoje} pelo C-SAN${p.fuso ? ` · Coordenadas ${nomeFuso(p.fuso)}` : ''}</div></div>
+<div class="nota">Emitido em ${hoje} pelo SANCa${p.fuso ? ` · Coordenadas ${nomeFuso(p.fuso)}` : ''}</div></div>
 
 <h2>1. Objeto</h2>
 <p>Este memorial apresenta os critérios, a metodologia e os resultados do dimensionamento hidráulico da rede coletora de esgoto sanitário,

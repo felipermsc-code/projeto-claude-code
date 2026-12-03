@@ -82,7 +82,7 @@ export default function App() {
 
   // título da aba do navegador: projeto e programa
   useEffect(() => {
-    document.title = projeto.nome ? `${projeto.nome} – C-SAN` : 'C-SAN'
+    document.title = projeto.nome ? `${projeto.nome} – SANCa` : 'SANCa'
   }, [projeto.nome])
 
   useEffect(() => {
@@ -138,7 +138,7 @@ export default function App() {
       <header className="topo">
         <div className="marca">
           <span className="logo" aria-hidden="true">⌁</span>
-          <span className="marca-nome" title="C-SAN – projeto de redes coletoras de esgoto">C-SAN</span>
+          <span className="marca-nome" title="SANCa – projeto de redes coletoras de esgoto">SANCa</span>
           <input
             className="nome-projeto"
             value={projeto.nome}
