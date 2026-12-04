@@ -21,12 +21,12 @@ const COR_STATUS = {
   pendente: '#7a8594',
 }
 
-type Fundo = 'mapa' | 'satelite' | 'nenhum'
+type Fundo = 'mapa' | 'satelite' | 'relevo' | 'nenhum'
 const CHAVE_FUNDO = 'rede-esgoto:fundo'
 function fundoSalvo(): Fundo {
   try {
     const f = localStorage.getItem(CHAVE_FUNDO)
-    if (f === 'mapa' || f === 'satelite' || f === 'nenhum') return f
+    if (f === 'mapa' || f === 'satelite' || f === 'relevo' || f === 'nenhum') return f
   } catch {
     /* sem armazenamento */
   }
@@ -51,6 +51,14 @@ const ESTILO: maplibregl.StyleSpecification = {
       maxzoom: 19,
       attribution: 'Imagens © Esri',
     },
+    // relevo: curvas de nível e sombreamento do SRTM (OpenTopoMap, até o zoom 17; acima é ampliado)
+    relevo: {
+      type: 'raster',
+      tiles: ['a', 'b', 'c'].map((s) => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`),
+      tileSize: 256,
+      maxzoom: 17,
+      attribution: '© OpenStreetMap · SRTM · estilo © OpenTopoMap (CC-BY-SA)',
+    },
   },
   layers: [
     // fundo neutro, visível quando o mapa está desligado
@@ -58,6 +66,7 @@ const ESTILO: maplibregl.StyleSpecification = {
     // começam ocultas para não baixar imagens antes de saber a escolha do usuário
     { id: 'fundo-osm', type: 'raster', source: 'osm', layout: { visibility: 'none' } },
     { id: 'fundo-satelite', type: 'raster', source: 'satelite', layout: { visibility: 'none' } },
+    { id: 'fundo-relevo', type: 'raster', source: 'relevo', layout: { visibility: 'none' } },
   ],
 }
 
@@ -765,6 +774,7 @@ export default function MapView() {
     if (!m || !pronto) return
     m.setLayoutProperty('fundo-osm', 'visibility', fundo === 'mapa' ? 'visible' : 'none')
     m.setLayoutProperty('fundo-satelite', 'visibility', fundo === 'satelite' ? 'visible' : 'none')
+    m.setLayoutProperty('fundo-relevo', 'visibility', fundo === 'relevo' ? 'visible' : 'none')
   }, [fundo, pronto])
 
   useEffect(() => {
@@ -865,6 +875,13 @@ export default function MapView() {
           </button>
           <button className={fundo === 'satelite' ? 'ativo' : ''} onClick={() => setFundo('satelite')}>
             Satélite
+          </button>
+          <button
+            className={fundo === 'relevo' ? 'ativo' : ''}
+            onClick={() => setFundo('relevo')}
+            title="Mapa de relevo com curvas de nível do satélite (SRTM, precisão de metros): só para orientação"
+          >
+            Relevo
           </button>
           <button
             className={fundo === 'nenhum' ? 'ativo' : ''}
