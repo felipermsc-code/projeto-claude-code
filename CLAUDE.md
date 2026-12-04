@@ -8,7 +8,8 @@ nome, marca ou banco de preços. O usuário é engenheiro e projeta redes reais
 Santa Catarina** — preços SINAPI de SC, UF padrão da importação = SC). Toda a interface e as
 mensagens são em **português do Brasil**, com vírgula decimal.
 
-Publicado no GitHub Pages: https://felipermsc-code.github.io/projeto-claude-code/
+Publicado no GitHub Pages: https://felipermsc-code.github.io/projeto-sanca/
+(repositório `felipermsc-code/projeto-sanca`, antes `projeto-claude-code`; o endereço antigo do site não redireciona)
 (o workflow `.github/workflows/pages.yml` testa, compila e publica a cada push na `main`).
 
 ## Como trabalhar
