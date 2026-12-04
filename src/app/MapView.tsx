@@ -897,7 +897,7 @@ export default function MapView() {
             {mostrarValas ? 'Ocultar valas' : 'Mostrar valas'}
           </button>
         )}
-        {!base && fundo !== 'nenhum' && rede.nos.length > 0 && (
+        {fundo !== 'nenhum' && rede.nos.length > 0 && (
           <button onClick={cotasSatelite} disabled={buscandoRelevo} title="Estimativa preliminar das cotas dos PVs sem cota, por modelo digital de elevação">
             {buscandoRelevo ? 'Consultando relevo…' : 'Cotas por satélite'}
           </button>

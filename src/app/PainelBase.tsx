@@ -16,7 +16,7 @@ export default function PainelBase({ mostrar, aoMostrar }: { mostrar: boolean; a
     setMensagem(
       r.calculadas + r.falhas === 0
         ? 'Nenhum PV para calcular.'
-        : `${r.calculadas} cota(s) calculada(s)${r.falhas ? ` · ${r.falhas} PV(s) fora do alcance da topografia (aumente o raio de busca ou digite a cota)` : ''}.`,
+        : `${r.calculadas} cota(s) calculada(s)${r.falhas ? ` · ${r.falhas} PV(s) fora da área das curvas de nível: digite a cota ou use "Cotas por satélite"` : ''}.`,
     )
   }
 
